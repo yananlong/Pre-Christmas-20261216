@@ -38,6 +38,8 @@ export interface CalibrationResult {
   errorPx: number;
   /** Per held-out check: where the dot was and where the tracker thought you looked (`gotPoint`). */
   perPoint: PointResult[];
+  /** Whether at least one validation point produced usable samples. */
+  accepted?: boolean;
 }
 export type DistanceStatus = "no-face" | "too-close" | "in-range" | "too-far";
 export interface DistanceInfo {
@@ -465,7 +467,7 @@ export function useGaze(opts: UseGazeOptions = {}) {
         quadRef.current = null; quadHist.current = [];
         calibratedRef.current = accepted; setCalibrated(accepted);
         setStatus(accepted ? "tracking" : "ready");
-        return { hits, total: perPoint.length, quality, samples: fit.samples, errorPx, perPoint };
+        return { hits, total: perPoint.length, quality, samples: fit.samples, errorPx, perPoint, accepted };
       } finally {
         if (generation.current === current) { calibrating.current = false; show(null, "fitting"); }
       }
@@ -632,27 +634,39 @@ function ResultMap({ result, live }: { result: CalibrationResult; live: GazePoin
  * screen that shows where the tracker thinks you are looking. Renders nothing until `active`.
  */
 export function GazeCalibration({
-  gaze, active, onDone,
-}: { gaze: Pick<ReturnType<typeof useGaze>, "calibrate" | "face" | "waitForFace"> & Partial<Pick<ReturnType<typeof useGaze>, "gaze">>; active: boolean; onDone?: (r: CalibrationResult | null) => void }) {
+  gaze, active, onDone, autoStart = false, onCancel, phone = false,
+}: { gaze: Pick<ReturnType<typeof useGaze>, "calibrate" | "face" | "waitForFace"> & Partial<Pick<ReturnType<typeof useGaze>, "gaze">>; active: boolean; onDone?: (r: CalibrationResult | null) => void; autoStart?: boolean; onCancel?: () => void; phone?: boolean }) {
   const [step, setStep] = useState<Step>("intro");
   const [target, setTarget] = useState<{ t: GazePoint | null; phase: CalibrationPhase; info?: CalibrationInfo }>({ t: null, phase: "settle" });
   const [result, setResult] = useState<CalibrationResult | null>(null);
   const [err, setErr] = useState("");
   const [n, setN] = useState(0);
   const live = useRef(true);
+  const runId = useRef(0);
+  const runRef = useRef<() => void>(() => {});
   useEffect(() => { live.current = true; return () => { live.current = false; }; }, []);
-  useEffect(() => { if (active) { setStep("intro"); setResult(null); setErr(""); } }, [active]);
+  useEffect(() => {
+    if (!active) return;
+    setStep("intro"); setResult(null); setErr("");
+    const timer = autoStart ? setTimeout(() => runRef.current(), 0) : null;
+    return () => { runId.current++; if (timer !== null) clearTimeout(timer); };
+  }, [active, autoStart]);
 
   const run = async () => {
+    const id = ++runId.current;
     setErr("");
     setStep("running");
-    if (!(await gaze.waitForFace())) { setErr("I can't see your face — check the camera and lighting."); setStep("intro"); return; }
+    const faceReady = await gaze.waitForFace(800, phone ? 10_000 : 30_000);
+    if (!live.current || id !== runId.current) return;
+    if (!faceReady) { setErr("I can't see your face — check the camera and lighting."); setStep("intro"); return; }
     try {
-      const r = await gaze.calibrate((t, phase, info) => { if (!live.current) return; setTarget({ t, phase, info }); setN((x) => x + 1); });
-      if (!live.current) return;
+      const r = await gaze.calibrate((t, phase, info) => { if (!live.current || id !== runId.current) return; setTarget({ t, phase, info }); setN((x) => x + 1); });
+      if (!live.current || id !== runId.current) return;
       setResult(r); setStep("result");
-    } catch (e) { setErr((e as Error).message); setStep("intro"); }
+    } catch (e) { if (live.current && id === runId.current) { setErr((e as Error).message); setStep("intro"); } }
   };
+  runRef.current = () => { void run(); };
+  const cancel = () => { runId.current++; if (onCancel) onCancel(); else onDone?.(null); };
 
   if (!active) return null;
   const dist = gaze.face.distance;
@@ -660,11 +674,11 @@ export function GazeCalibration({
   if (step === "intro") {
     const tips = [
       [gaze.face.found, gaze.face.found ? "Face detected" : "No face detected — look at the camera"],
-      [dist > 80 && dist < 125, dist ? `Distance about ${Math.round(dist)} cm ${dist <= 80 ? "— move back, about 1 m is best" : dist >= 125 ? "— move a little closer" : "(good, about 1 m)"}` : "Distance: waiting for face (sit about 1 m away)"],
+      ...(!phone ? [[dist > 80 && dist < 125, dist ? `Distance about ${Math.round(dist)} cm ${dist <= 80 ? "— move back, about 1 m is best" : dist >= 125 ? "— move a little closer" : "(good, about 1 m)"}` : "Distance: waiting for face (sit about 1 m away)"] as const] : []),
     ] as const;
     return (
-      <div style={overlay} role="dialog" aria-label="Eye tracking calibration">
-        <div style={{ maxWidth: 560, margin: "10vh auto", padding: 24 }}>
+      <div style={{ ...overlay, overflowY: "auto" }} role="dialog" aria-label="Eye tracking calibration">
+        <div style={{ maxWidth: 560, margin: phone ? "12px auto" : "10vh auto", padding: 24 }}>
           <h2 style={{ marginTop: 0 }}>Calibrate eye tracking</h2>
           <ul style={{ paddingLeft: 20 }}>
             <li>Sit comfortably with your face centred and keep your head fairly still.</li>
@@ -676,7 +690,7 @@ export function GazeCalibration({
           {err && <p style={{ color: "#fca5a5" }}>{err}</p>}
           <p style={{ marginTop: 24 }}>
             <button style={{ ...btn, background: "#2563eb", borderColor: "#2563eb" }} onClick={run}>Start</button>
-            <button style={btn} onClick={() => onDone?.(null)}>Cancel</button>
+            <button style={btn} onClick={cancel}>Cancel</button>
           </p>
         </div>
       </div>
@@ -685,11 +699,12 @@ export function GazeCalibration({
   if (step === "result" && result) {
     const color = { good: "#86efac", ok: "#fcd34d", poor: "#fca5a5" }[result.quality];
     const liveGaze = gaze.gaze ?? null;
+    const usable = result.accepted ?? result.perPoint.some((point) => point.gotPoint !== null);
     return (
-      <div style={{ ...overlay, background: "rgba(15,23,42,.9)" }} role="dialog" aria-label="Calibration result">
+      <div style={{ ...overlay, background: "rgba(15,23,42,.9)", overflowY: "auto" }} role="dialog" aria-label="Calibration result">
         <style>{CSS}</style>
         <ResultMap result={result} live={liveGaze} />
-        <div style={{ position: "relative", maxWidth: 520, margin: "14vh auto 0", padding: 24, background: "rgba(15,23,42,.88)", borderRadius: 16, boxShadow: "0 8px 40px rgba(0,0,0,.45)" }}>
+        <div style={{ position: "relative", maxWidth: 520, margin: phone ? "16px auto" : "14vh auto 0", padding: 24, background: "rgba(15,23,42,.88)", borderRadius: 16, boxShadow: "0 8px 40px rgba(0,0,0,.45)" }}>
           <h2 style={{ marginTop: 0 }}>Calibration {result.quality === "poor" ? "needs another go" : "done"}</h2>
           <p style={{ color }}>
             Picked the right quadrant {result.hits} of {result.total} times — <b>{result.quality}</b>
@@ -698,10 +713,11 @@ export function GazeCalibration({
           <p style={{ fontSize: 14, opacity: 0.85, marginBottom: 6 }}>
             <span style={{ color: SKY }}>○</span> where the check dot was · <span style={{ color: GREEN }}>●</span> where the tracker thought you looked · <span style={{ color: "#facc15" }}>●</span> <b>your gaze right now</b> — look around to try it.
           </p>
-          <p style={{ fontSize: 14, opacity: 0.85, marginTop: 0 }}>Keep this distance while you use it: the bar at the top shows when you drift.</p>
+          <p style={{ fontSize: 14, opacity: 0.85, marginTop: 0 }}>Keep a similar position and distance while you use Glance.</p>
           {result.quality === "poor" && <p>Try again with your head still, more even lighting, and no glare on your glasses.</p>}
+          {!usable && <p role="alert">No usable eye data was found. Please recalibrate before continuing.</p>}
           <p style={{ marginBottom: 0 }}>
-            <button style={{ ...btn, background: "#2563eb", borderColor: "#2563eb" }} onClick={() => onDone?.(result)}>{result.quality === "poor" ? "Use anyway" : "Done"}</button>
+            <button style={{ ...btn, background: "#2563eb", borderColor: "#2563eb", opacity: usable ? 1 : .5 }} disabled={!usable} onClick={() => onDone?.(result)}>{result.quality === "poor" ? "Use anyway" : "Done"}</button>
             <button style={btn} onClick={run}>Recalibrate</button>
           </p>
         </div>
@@ -716,6 +732,7 @@ export function GazeCalibration({
   return (
     <div style={overlay} role="dialog" aria-label="Eye tracking calibration in progress">
       <style>{CSS}</style>
+      {onCancel && <button style={{ ...btn, position: "absolute", right: 8, top: 8, zIndex: 2 }} onClick={cancel}>Cancel</button>}
       {!validating && phase !== "fitting" && <Route plan={CALIBRATION_PLAN} step={info?.step ?? 0} drawing={phase === "trace"} />}
       {/* Corner / point stops: faint until reached, green once done. */}
       {!validating && phase !== "fitting" && CALIBRATION_PLAN.map((s, i) => s.kind === "point" && (
