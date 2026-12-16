@@ -4,18 +4,51 @@ import android.accessibilityservice.AccessibilityService;
 import android.accessibilityservice.GestureDescription;
 import android.graphics.Path;
 import android.graphics.Point;
+import android.graphics.Rect;
+import android.os.SystemClock;
 import android.view.Display;
 import android.view.WindowManager;
 import android.view.accessibility.AccessibilityEvent;
+import android.view.accessibility.AccessibilityNodeInfo;
+
+import com.getcapacitor.JSArray;
+import com.getcapacitor.JSObject;
+
+import java.util.ArrayList;
+import java.util.List;
 
 /**
- * Optional, user-enabled bridge for verifying the foreground package and sending
- * gestures that the user explicitly selects. It never reads a view tree or takes
- * a screenshot.
+ * Optional, user-enabled bridge for verifying the foreground package, sending the gestures the
+ * user explicitly selects, and giving a workflow a coarse, allow-listed view of the approved
+ * foreground app. It subscribes only to window-state events. The view tree is read on demand,
+ * only for an allow-listed package the user approved in an active overlay session, and the
+ * held node references are dropped on any app switch, pause or stop. It never takes a screenshot,
+ * never reads password fields and never exposes the text of editable fields.
  */
 public final class GlanceAccessibilityService extends AccessibilityService {
     private static volatile GlanceAccessibilityService instance;
     private static volatile String foregroundPackage;
+    private static final Object SNAPSHOT_LOCK = new Object();
+    private static long snapshotGeneration;
+    private static Held held;
+
+    /** Nodes exposed by the latest snapshot, with the live references needed to act on them. */
+    private static final class Held {
+        final long generation;
+        final String packageName;
+        final long takenAtMs;
+        final List<GlanceNodePolicy.Node> nodes;
+        final List<AccessibilityNodeInfo> infos;
+
+        Held(long generation, String packageName, long takenAtMs, List<GlanceNodePolicy.Node> nodes,
+             List<AccessibilityNodeInfo> infos) {
+            this.generation = generation;
+            this.packageName = packageName;
+            this.takenAtMs = takenAtMs;
+            this.nodes = nodes;
+            this.infos = infos;
+        }
+    }
 
     public static boolean isConnected() { return instance != null; }
     public static String getForegroundPackage() { return foregroundPackage; }
@@ -31,23 +64,28 @@ public final class GlanceAccessibilityService extends AccessibilityService {
         CharSequence packageName = event.getPackageName();
         if (packageName == null || packageName.length() == 0) {
             foregroundPackage = null;
+            clearNodeSnapshot();
             GlanceOverlayService.onForegroundUnverified();
             return;
         }
         // Our own overlay windows can generate events while a different app is
         // visible. They are not evidence that Glance's activity is foreground.
         if (getPackageName().contentEquals(packageName) && !MainActivity.foreground) return;
-        foregroundPackage = packageName.toString();
+        String next = packageName.toString();
+        if (!next.equals(foregroundPackage)) clearNodeSnapshot();
+        foregroundPackage = next;
         GlanceOverlayService.onForegroundPackageChanged(foregroundPackage);
     }
 
     @Override public void onInterrupt() {
         foregroundPackage = null;
+        clearNodeSnapshot();
         GlanceOverlayService.onForegroundUnverified();
     }
 
     @Override public boolean onUnbind(android.content.Intent intent) {
         foregroundPackage = null;
+        clearNodeSnapshot();
         if (instance == this) instance = null;
         GlanceOverlayService.onAccessibilityDisconnected();
         return super.onUnbind(intent);
@@ -55,6 +93,7 @@ public final class GlanceAccessibilityService extends AccessibilityService {
 
     @Override public void onDestroy() {
         foregroundPackage = null;
+        clearNodeSnapshot();
         if (instance == this) instance = null;
         GlanceOverlayService.onAccessibilityDisconnected();
         super.onDestroy();
@@ -102,5 +141,243 @@ public final class GlanceAccessibilityService extends AccessibilityService {
         }, null);
         if (!dispatched) GlanceOverlayService.setGestureInProgress(false, expectedPackage);
         return dispatched;
+    }
+    /** Drop every held node reference; ids from earlier snapshots then fail as stale. */
+    public static void clearNodeSnapshot() {
+        synchronized (SNAPSHOT_LOCK) { discardHeld(); }
+    }
+
+    private static void discardHeld() {
+        Held old = held;
+        held = null;
+        if (old == null) return;
+        for (AccessibilityNodeInfo info : old.infos) recycleQuietly(info);
+    }
+
+    @SuppressWarnings("deprecation")
+    private static void recycleQuietly(AccessibilityNodeInfo info) {
+        if (info == null) return;
+        try { info.recycle(); } catch (RuntimeException ignored) {}
+    }
+
+    static JSObject result(GlanceNativeActions.Reason reason, String effect, String id) {
+        JSObject out = new JSObject();
+        out.put("status", GlanceNativeActions.statusFor(reason).wireValue());
+        out.put("reason", (reason == null ? GlanceNativeActions.Reason.NONE : reason).wireValue());
+        if (effect != null) out.put("effect", effect);
+        if (id != null) out.put("id", id);
+        return out;
+    }
+
+    private static Point screenSize(AccessibilityService service) {
+        Point size = new Point();
+        WindowManager windowManager = (WindowManager) service.getSystemService(WINDOW_SERVICE);
+        Display display = windowManager == null ? null : windowManager.getDefaultDisplay();
+        if (display != null) display.getRealSize(size);
+        if (size.x <= 0 || size.y <= 0) {
+            size.x = service.getResources().getDisplayMetrics().widthPixels;
+            size.y = service.getResources().getDisplayMetrics().heightPixels;
+        }
+        return size;
+    }
+
+    private static String packageOf(AccessibilityNodeInfo node) {
+        CharSequence name = node == null ? null : node.getPackageName();
+        return name == null ? null : name.toString();
+    }
+
+    private static GlanceNodePolicy.Node toRaw(AccessibilityNodeInfo node) {
+        Rect bounds = new Rect();
+        node.getBoundsInScreen(bounds);
+        CharSequence className = node.getClassName();
+        CharSequence text = node.getText();
+        CharSequence description = node.getContentDescription();
+        String viewId = node.getViewIdResourceName();
+        return new GlanceNodePolicy.Node("", className == null ? "" : className.toString(),
+                text == null ? "" : text.toString(), description == null ? "" : description.toString(),
+                viewId == null ? "" : viewId, bounds.left, bounds.top, bounds.right, bounds.bottom,
+                node.isClickable(), node.isScrollable(), node.isEditable(), node.isPassword(),
+                node.isVisibleToUser(), node.isEnabled());
+    }
+
+    private static final class Walk {
+        final long generation;
+        final String packageName;
+        final int width, height;
+        final List<GlanceNodePolicy.Node> nodes = new ArrayList<>();
+        final List<AccessibilityNodeInfo> infos = new ArrayList<>();
+        int visited;
+        boolean truncated;
+
+        Walk(long generation, String packageName, int width, int height) {
+            this.generation = generation;
+            this.packageName = packageName;
+            this.width = width;
+            this.height = height;
+        }
+    }
+
+    /** Returns true when the node is retained in the walk; the caller recycles it otherwise. */
+    private static boolean collect(AccessibilityNodeInfo node, int depth, Walk walk) {
+        if (walk.visited >= GlanceNodePolicy.MAX_VISITED || walk.nodes.size() >= GlanceNodePolicy.MAX_NODES) {
+            walk.truncated = true;
+            return false;
+        }
+        walk.visited++;
+        if (!walk.packageName.equals(packageOf(node))) return false;
+        GlanceNodePolicy.Node raw = toRaw(node);
+        // Neither a password field nor an invisible view has children worth reading.
+        if (raw.password || !raw.visible) return false;
+        boolean kept = false;
+        GlanceNodePolicy.Node clean = GlanceNodePolicy.sanitize(raw, walk.width, walk.height);
+        if (clean != null) {
+            walk.nodes.add(clean.withId(GlanceNativeActions.nodeId(walk.generation, walk.nodes.size())));
+            walk.infos.add(node);
+            kept = true;
+        }
+        if (depth >= GlanceNodePolicy.MAX_DEPTH) {
+            if (node.getChildCount() > 0) walk.truncated = true;
+            return kept;
+        }
+        for (int i = 0; i < node.getChildCount(); i++) {
+            AccessibilityNodeInfo child = node.getChild(i);
+            if (child == null) continue;
+            if (!collect(child, depth + 1, walk)) recycleQuietly(child);
+        }
+        return kept;
+    }
+
+    /**
+     * Read a coarse, allow-listed snapshot of the approved foreground app. Must run on the main
+     * thread (the overlay state it consults is main-thread owned). Always returns a result object;
+     * a refusal carries a status and reason and no nodes.
+     */
+    public static JSObject getForegroundSnapshot(String expectedPackage) {
+        synchronized (SNAPSHOT_LOCK) {
+            discardHeld();
+            GlanceAccessibilityService service = instance;
+            if (service == null) return result(GlanceNativeActions.Reason.ACCESSIBILITY_DISCONNECTED, null, null);
+            String approved = GlanceOverlayService.approvedTargetPackage();
+            AccessibilityNodeInfo root = service.getRootInActiveWindow();
+            GlanceNativeActions.Reason refusal = GlanceNativeActions.nodeGate(true, approved,
+                    foregroundPackage, expectedPackage, packageOf(root));
+            if (refusal != null) {
+                recycleQuietly(root);
+                return result(refusal, null, null);
+            }
+            Point screen = screenSize(service);
+            Walk walk = new Walk(++snapshotGeneration, approved, screen.x, screen.y);
+            if (!collect(root, 0, walk)) recycleQuietly(root);
+            // The foreground or approval may have changed while the tree was read.
+            if (!approved.equals(foregroundPackage) || !approved.equals(GlanceOverlayService.approvedTargetPackage())) {
+                for (AccessibilityNodeInfo info : walk.infos) recycleQuietly(info);
+                return result(GlanceNativeActions.Reason.FOREGROUND_MISMATCH, null, null);
+            }
+            long now = SystemClock.elapsedRealtime();
+            held = new Held(walk.generation, approved, now, walk.nodes, walk.infos);
+
+            JSObject out = result(GlanceNativeActions.Reason.NONE, null, null);
+            out.put("packageName", approved);
+            out.put("snapshotId", "s" + walk.generation);
+            out.put("takenAt", now);
+            out.put("maxAgeMs", GlanceNativeActions.SNAPSHOT_MAX_AGE_MS);
+            out.put("truncated", walk.truncated);
+            JSObject size = new JSObject();
+            size.put("width", screen.x);
+            size.put("height", screen.y);
+            out.put("screen", size);
+            JSArray nodes = new JSArray();
+            for (GlanceNodePolicy.Node node : walk.nodes) {
+                JSObject item = new JSObject();
+                item.put("id", node.id);
+                item.put("role", node.className);
+                item.put("text", node.text);
+                item.put("description", node.description);
+                item.put("viewId", node.viewId);
+                JSObject box = new JSObject();
+                box.put("left", node.left);
+                box.put("top", node.top);
+                box.put("right", node.right);
+                box.put("bottom", node.bottom);
+                item.put("bounds", box);
+                item.put("clickable", node.clickable);
+                item.put("scrollable", node.scrollable);
+                item.put("editable", node.editable);
+                item.put("enabled", node.enabled);
+                nodes.put(item);
+            }
+            out.put("nodes", nodes);
+            return out;
+        }
+    }
+
+    /**
+     * Click or scroll one node from the latest snapshot. The node must still look the same as when
+     * it was read, and the snapshot is discarded afterwards because the screen has likely changed.
+     */
+    public static JSObject performNodeAction(String id, String actionValue, String expectedPackage) {
+        GlanceNativeActions.Effect effect = GlanceNativeActions.Effect.fromWireValue(actionValue);
+        if (effect == null || !effect.isNodeEffect()) {
+            return result(GlanceNativeActions.Reason.INVALID_REQUEST, actionValue, id);
+        }
+        synchronized (SNAPSHOT_LOCK) {
+            GlanceAccessibilityService service = instance;
+            if (service == null) return result(GlanceNativeActions.Reason.ACCESSIBILITY_DISCONNECTED, effect.wireValue, id);
+            String approved = GlanceOverlayService.approvedTargetPackage();
+            AccessibilityNodeInfo root = service.getRootInActiveWindow();
+            GlanceNativeActions.Reason refusal = GlanceNativeActions.nodeGate(true, approved,
+                    foregroundPackage, expectedPackage, packageOf(root));
+            recycleQuietly(root);
+            if (refusal != null) return result(refusal, effect.wireValue, id);
+
+            Held snapshot = held;
+            if (snapshot != null && !approved.equals(snapshot.packageName)) {
+                discardHeld();
+                snapshot = null;
+            }
+            GlanceNativeActions.Lookup lookup = GlanceNativeActions.resolveNode(id, snapshot != null,
+                    snapshot == null ? 0L : snapshot.generation, snapshot == null ? 0L : snapshot.takenAtMs,
+                    SystemClock.elapsedRealtime(), snapshot == null ? 0 : snapshot.nodes.size());
+            if (lookup.reason != GlanceNativeActions.Reason.NONE) {
+                if (lookup.reason == GlanceNativeActions.Reason.SNAPSHOT_STALE) discardHeld();
+                return result(lookup.reason, effect.wireValue, id);
+            }
+            GlanceNodePolicy.Node expected = snapshot.nodes.get(lookup.index);
+            AccessibilityNodeInfo info = snapshot.infos.get(lookup.index);
+            if (!GlanceNativeActions.nodeSupports(effect, expected)) {
+                return result(GlanceNativeActions.Reason.ACTION_NOT_SUPPORTED, effect.wireValue, id);
+            }
+            if (!info.refresh() || !approved.equals(packageOf(info))) {
+                discardHeld();
+                return result(GlanceNativeActions.Reason.NODE_NOT_FOUND, effect.wireValue, id);
+            }
+            Point screen = screenSize(service);
+            GlanceNodePolicy.Node current = GlanceNodePolicy.sanitize(toRaw(info), screen.x, screen.y);
+            if (current == null || !expected.sameView(current)) {
+                discardHeld();
+                return result(GlanceNativeActions.Reason.NODE_CHANGED, effect.wireValue, id);
+            }
+            int action = effect == GlanceNativeActions.Effect.CLICK ? AccessibilityNodeInfo.ACTION_CLICK
+                    : effect == GlanceNativeActions.Effect.SCROLL_FORWARD ? AccessibilityNodeInfo.ACTION_SCROLL_FORWARD
+                    : AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD;
+            boolean performed;
+            try { performed = info.performAction(action); } catch (RuntimeException error) { performed = false; }
+            discardHeld();
+            return result(performed ? GlanceNativeActions.Reason.NONE : GlanceNativeActions.Reason.DISPATCH_FAILED,
+                    effect.wireValue, id);
+        }
+    }
+
+    /** Global Back or a coarse scroll gesture, gated the same way as the overlay's own controls. */
+    public static JSObject performCoarseAction(GlanceNativeActions.Effect effect, String expectedPackage) {
+        if (effect == null || effect.isNodeEffect()) return result(GlanceNativeActions.Reason.INVALID_REQUEST, null, null);
+        String approved = GlanceOverlayService.approvedTargetPackage();
+        GlanceNativeActions.Reason refusal = GlanceNativeActions.gate(isConnected(), approved,
+                foregroundPackage, expectedPackage);
+        if (refusal != null) return result(refusal, effect.wireValue, null);
+        boolean sent = performSelectedAction(effect.wireValue, approved);
+        if (sent) clearNodeSnapshot(); // The screen has changed; node ids from before are stale.
+        return result(sent ? GlanceNativeActions.Reason.NONE : GlanceNativeActions.Reason.DISPATCH_FAILED,
+                effect.wireValue, null);
     }
 }

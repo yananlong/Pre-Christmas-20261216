@@ -5,5 +5,5 @@
     <string name="package_name">org.glance.mobile</string>
     <string name="custom_url_scheme">org.glance.mobile</string>
     <string name="glance_accessibility_service_title">Glance app detection and gestures</string>
-    <string name="glance_accessibility_service_description">Glance uses window event package names to detect app changes and sends user-confirmed Back or scroll gestures. Events can be delayed or missed. It does not read screen text or capture screenshots.</string>
+    <string name="glance_accessibility_service_description">Glance uses window event package names to detect app changes and sends user-confirmed Back, scroll or tap actions. While you have approved a supported app in an active Glance overlay session, it can read that app\'s visible on-screen labels so Glance can offer choices. It never reads password fields or what you type, and it does not capture screenshots. Events can be delayed or missed.</string>
 </resources>
