@@ -36,7 +36,7 @@ import org.json.JSONObject;
 import java.util.ArrayList;
 import java.util.List;
 
-/** User-started, visible system overlay session. No screen content is captured. */
+/** User-started, visible system overlay session. No screenshot of another app is taken. */
 public final class GlanceOverlayService extends Service {
     static final String ACTION_START = "org.glance.mobile.overlay.START";
     static final String ACTION_UPDATE = "org.glance.mobile.overlay.UPDATE";
@@ -90,6 +90,39 @@ public final class GlanceOverlayService extends Service {
         return service != null && GlanceTargetGuard.canAct(service.active, service.paused,
                 service.targetVerified, GlanceAccessibilityService.isConnected(), packageName,
                 service.targetPackage, GlanceAccessibilityService.getForegroundPackage());
+    }
+
+    /** The approved package only while the session is active, unpaused and still in front. */
+    static String approvedTargetPackage() {
+        GlanceOverlayService service = instance;
+        if (service == null) return null;
+        String target = service.targetPackage;
+        return isApprovedTarget(target) ? target : null;
+    }
+
+    /**
+     * Show at most four workflow choices (plus Pause and Stop) for the approved app. Must run on
+     * the main thread. An empty list restores the generic controls.
+     */
+    static boolean setWorkflowChoices(List<GlanceNodePolicy.Choice> choices, String expectedPackage) {
+        GlanceOverlayService service = instance;
+        if (service == null || choices == null || choices.size() > GlanceNodePolicy.MAX_CHOICES ||
+                Looper.myLooper() != service.main.getLooper() || !isApprovedTarget(expectedPackage)) return false;
+        List<Tile> next = new ArrayList<>();
+        if (choices.isEmpty()) {
+            next = genericControls();
+        } else {
+            for (GlanceNodePolicy.Choice choice : choices) next.add(new Tile(choice.id, choice.label));
+            next.add(new Tile("pause", "Pause"));
+            next.add(new Tile("stop", "Stop"));
+        }
+        service.tiles = next;
+        service.lookingId = null;
+        service.armedId = null;
+        service.touchConfirmation.clear();
+        service.statusMessage = choices.isEmpty() ? null : "Choose an option. Tap the same tile twice to confirm.";
+        service.renderAll();
+        return true;
     }
 
     static boolean isRunning() {
@@ -575,6 +608,7 @@ public final class GlanceOverlayService extends Service {
         }
         if ("stop".equals(id)) { stopSession(); return; }
         if ("pause".equals(id)) {
+            GlanceAccessibilityService.clearNodeSnapshot();
             paused = true;
             statusMessage = "Session paused by the user.";
             tiles.clear();
@@ -598,7 +632,7 @@ public final class GlanceOverlayService extends Service {
             data.put("label", tile.label);
             data.put("targetPackage", targetPackage);
             GlanceOverlayPlugin.emit("select", data);
-            statusMessage = "This tile needs Glance to be open; no action was sent to the target app.";
+            statusMessage = "Choice sent to Glance; no action was sent to the target app.";
             renderStatus();
         }
     }
@@ -638,6 +672,7 @@ public final class GlanceOverlayService extends Service {
     }
 
     private void showTargetChange(String fromPackage, String toPackage) {
+        GlanceAccessibilityService.clearNodeSnapshot();
         paused = true;
         targetVerified = false;
         updatesAllowed = false;
@@ -660,6 +695,7 @@ public final class GlanceOverlayService extends Service {
     }
 
     private void approvePendingTarget() {
+        GlanceAccessibilityService.clearNodeSnapshot();
         if (pendingTargetPackage == null || !GlanceAccessibilityService.isConnected()) {
             pauseForUnverifiedTarget();
             return;
@@ -694,6 +730,7 @@ public final class GlanceOverlayService extends Service {
     }
 
     private void declinePendingTarget() {
+        GlanceAccessibilityService.clearNodeSnapshot();
         if (pendingTargetPackage == null) return;
         String declinedPackage = pendingTargetPackage;
         String declinedLabel = pendingTargetLabel;
@@ -720,6 +757,7 @@ public final class GlanceOverlayService extends Service {
     private void pauseForUnverifiedTarget() { pauseForUnverifiedTarget(true); }
 
     private void pauseForUnverifiedTarget(boolean report) {
+        GlanceAccessibilityService.clearNodeSnapshot();
         if (!active) return;
         if (report) GlanceGazeService.stop(this);
         paused = true;
@@ -743,6 +781,7 @@ public final class GlanceOverlayService extends Service {
 
     private void stopSession() {
         active = false;
+        GlanceAccessibilityService.clearNodeSnapshot();
         GlanceGazeService.stop(this);
         removeTileWindows();
         removePrompt();
@@ -857,6 +896,7 @@ public final class GlanceOverlayService extends Service {
 
     @Override public void onDestroy() {
         active = false;
+        GlanceAccessibilityService.clearNodeSnapshot();
         removeTileWindows();
         removePrompt();
         if (stopControl != null && windowManager != null) {
