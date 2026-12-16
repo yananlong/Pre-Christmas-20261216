@@ -178,6 +178,16 @@ public final class GlanceOverlayPlugin extends Plugin {
         });
     }
 
+    @PluginMethod public void scrollGaze(PluginCall call) {
+        String direction = call.getString("direction");
+        String expected = call.getString("expectedPackage");
+        getActivity().runOnUiThread(() -> {
+            if (!GlanceOverlayService.scrollByGaze(direction, expected)) {
+                call.reject("Scrolling is paused, unavailable or the reported app changed.");
+            } else call.resolve();
+        });
+    }
+
     @PluginMethod public void approveTarget(PluginCall call) {
         if (!GlanceOverlayService.approveCurrentTarget()) {
             call.reject("There is no paused overlay session to approve.");

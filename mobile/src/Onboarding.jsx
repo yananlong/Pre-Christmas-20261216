@@ -28,7 +28,7 @@ export function Onboarding({ step, gaze, issue, starting, looking, armed, blinkM
         <h1>{gaze.face.found ? 'Hold still' : 'Looking for your face'}</h1><p>Place your phone steadily at a comfortable distance. Face the front camera and use even light. When your face is visible, calibration starts automatically.</p>
         <p role="status">{gaze.face.found ? 'Face detected. Getting ready…' : 'No face detected yet. Check the camera and lighting.'}</p><button ref={primary} className="plain" onClick={onLater}>Set up later</button></>}
       {step === 'done' && <><h1>You’re all set</h1><p>Your eye calibration lasts while the camera session stays active. You can replay setup any time.</p>
-        <ul><li>Look at a choice, hold either eye closed and release, then repeat to confirm.</li><li>For another app, start the cross-app session and approve the app before using controls.</li></ul>
+        <ul><li>Look at a choice, hold either eye closed and release, then repeat to confirm.</li><li>In another app, approve the app first. In browsing mode, look at the top or bottom centre for half a second to scroll, then return to the middle before repeating.</li><li>Open Controls for Back, Head motion, Pause or Close. Scrolling pauses while these choices are open. Stop the session in Glance settings or its Android notification.</li></ul>
         <button ref={primary} className="primary" onClick={onDone}>Done</button></>}
     </div>
   </section>;
