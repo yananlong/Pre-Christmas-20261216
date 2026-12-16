@@ -7,14 +7,44 @@
   body { font: 18px/1.6 system-ui, sans-serif; max-width: 36rem; margin: 12vh auto; padding: 0 1.5rem; color: #111; }
   h1 { font-weight: 600; }
   p { color: #444; }
+  fieldset { border: 1px solid #ddd; border-radius: 12px; padding: .75rem 1rem; }
+  legend { font-weight: 600; padding: 0 .25rem; }
+  label { display: flex; gap: .6rem; align-items: baseline; padding: .3rem 0; cursor: pointer; }
+  label small { color: #666; }
 </style>
 <h1>Glance voice guide</h1>
-<p>Click the launcher in the corner and start a voice chat. Ask for the introduction or the set-up walkthrough, in English or French.</p>
+<p>Pick a voice, then click the launcher in the corner and start a voice chat. Ask for the introduction or the set-up walkthrough.</p>
+<fieldset id="voices"><legend>Voice</legend></fieldset>
+<p><small>The voice applies from the next call you start.</small></p>
 <fish-agent agent-name="Glance guide"></fish-agent>
-<script src="https://unpkg.com/@fishaudio/agent-widget-embed" async></script>
+<script src="https://unpkg.com/@fishaudio/agent-widget-embed@1.2.1" async></script>
 <script>
+  const STORE = "glance.voiceGuide";
+  const box = document.getElementById("voices");
+  let chosen = localStorage.getItem(STORE) || "";
+
+  fetch("/voices").then((r) => r.json()).then((voices) => {
+    if (!voices.some((v) => v.id === chosen)) chosen = voices[0]?.id || "";
+    for (const v of voices) {
+      const label = document.createElement("label");
+      const input = Object.assign(document.createElement("input"), { type: "radio", name: "voice", value: v.id, checked: v.id === chosen });
+      input.addEventListener("change", () => { chosen = v.id; localStorage.setItem(STORE, v.id); });
+      const name = document.createElement("span");
+      name.textContent = v.name;
+      name.lang = v.language;
+      const note = document.createElement("small");
+      note.textContent = `${v.note} · ${v.language === "fr" ? "Français" : "English"}`;
+      label.append(input, name, note);
+      box.append(label);
+    }
+  });
+
   document.querySelector("fish-agent").sessionTokenProvider = async () => {
-    const response = await fetch("/voice-session", { method: "POST" });
+    const response = await fetch("/voice-session", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ voice: chosen }),
+    });
     if (!response.ok) throw new Error("backend answered " + response.status);
     return response.json();
   };

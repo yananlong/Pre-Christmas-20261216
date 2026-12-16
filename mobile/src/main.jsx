@@ -9,6 +9,7 @@ import { browseFocusAt, confirmAction, GazeScroll, overlayFocusAt, preBlinkActio
 import { cameraErrorMessage } from './camera-errors.js';
 import { missingProviderMessage, providerReady, resolveProvider } from './providers.js';
 import { Onboarding } from './Onboarding.jsx';
+import { VoiceGuideSettings, VoiceGuideWidget, initialGuide } from './VoiceGuide.jsx';
 import { choiceAt, createWorkflowSession, hasWorkflow } from './workflows/shell.js';
 import './style.css';
 
@@ -73,6 +74,7 @@ function App() {
   const [modalUrl, setModalUrl] = useState('');
   const [modalModel, setModalModel] = useState('');
   const credentials = { provider, key, model, modalKey, modalUrl, modalModel };
+  const [guide, setGuide] = useState(initialGuide); // Fish key is session only, like the model keys
   const [task, setTask] = useState('');
   const [taskMenu, setTaskMenu] = useState(false);
   const [running, setRunning] = useState(false);
@@ -572,6 +574,7 @@ function App() {
     <div className="browser" ref={slot} aria-label="In-app browser">{!native && <p>Mobile browser preview</p>}</div>
     <div className="message" role="status"><strong>{pending ? pending.question : status}</strong><span>{gaze.calibrated ? `Look at a tile; hold either eye for ${blinkMs} ms and release, twice to choose.` : 'Start eye tracking or tap a tile.'}</span></div>
     <div className="grid">{actions.map(({ id, label }) => <button key={id} data-gaze-action={id} className={'tile' + (looking === id ? ' looking' : '') + (armed === id ? ' armed' : '')} onClick={() => tapControl(id)}>{label}{armed === id && <small>Blink again to confirm</small>}</button>)}</div>
+    {guide.on && <VoiceGuideWidget guide={guide} onError={setStatus} />}
     <footer><button className="plain" onClick={openEyeSetup}>{gaze.calibrated ? 'Recalibrate eyes' : 'Set up eye tracking'}</button>{gaze.status !== 'idle' && <button className="plain" onClick={() => { gaze.stop(); setCal(false); }}>Stop camera</button>}</footer>
     {settings && <div className="sheet" role="dialog" aria-modal="true" aria-label="Task and settings"><div className="sheet-head"><h1>Ask Glance</h1><button className="plain" onClick={() => setSettings(false)}>Close</button></div>
       <p>Start a task to share the current website address and screenshots with the model provider. Screenshots may contain private information. The camera stays on this device.</p>
@@ -591,6 +594,7 @@ function App() {
       <label>Modal model<input autoComplete="off" value={modalModel} onChange={(e) => setModalModel(e.target.value)} placeholder="model id from the Modal dashboard" /></label>
       <p>Approvals are required before the assistant clicks, types or navigates. Some websites do not accept automated input.</p>
       <button onClick={() => direct('head')}>Head motion {headEnabled ? 'On' : 'Off'}</button><p>Optional head movement helps steer focus. Turning it on or off does not select or navigate; gaze and eye selection remain available in either mode.</p>
+      <VoiceGuideSettings guide={guide} setGuide={setGuide} />
       <button onClick={openEyeSetup}>Replay eye setup</button>
       <label>Eye hold before release: {blinkMs} ms<input type="range" min="500" max="1500" step="100" value={blinkMs} onChange={(e) => { const value = Number(e.target.value); setBlinkMs(value); localStorage.setItem('glance.blinkHoldMs', String(value)); }} /></label>
       <p>Choose with either eye: hold and release once to arm, then repeat on the same control within 8 seconds to confirm.</p>

@@ -12,9 +12,10 @@
     "test": "npm run wasm && cargo test --locked --manifest-path core/Cargo.toml && node --test tests/*.test.mjs"
   },
   "dependencies": {
-    "@capacitor/core": "^8.0.0",
     "@capacitor/android": "^8.0.0",
+    "@capacitor/core": "^8.0.0",
     "@capacitor/ios": "^8.0.0",
+    "@fishaudio/agent-widget-embed": "1.2.1",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "react-gaze-tracker": "file:../packages/react-gaze"
