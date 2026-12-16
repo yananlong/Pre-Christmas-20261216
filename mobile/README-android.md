@@ -69,7 +69,10 @@ checkout. It verifies the downloaded file's SHA-256 before using it.
    use Glance in the newly identified app. Choose **Keep paused** and confirm
    no actions are sent. Start a fresh overlay session and choose **Use in this
    app**; try selecting the generic Scroll up, Scroll down, Back, and Pause
-   controls by closing either eye twice over the same tile. If the background
+   controls by holding either eye closed for the configured time (700 ms by
+   default) and releasing, twice over the same tile within eight seconds.
+   A short closure, loss of face, or a gap in camera frames cancels the hold.
+   Adjust the hold time from 500 to 1500 ms in Task & settings. If the background
    camera stream is suspended, two deliberate taps on the same tile are the
    native fallback. Switch apps again and confirm the new app is paused for
    approval. Stop from the overlay pill and from the notification action.

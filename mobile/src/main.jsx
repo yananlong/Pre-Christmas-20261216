@@ -47,6 +47,10 @@ function App() {
   const [overlayActive, setOverlayActive] = useState(false);
   const [overlayTarget, setOverlayTarget] = useState(null);
   const [overlayStatus, setOverlayStatus] = useState('');
+  const [blinkMs, setBlinkMs] = useState(() => {
+    const stored = Number(localStorage.getItem('glance.blinkHoldMs'));
+    return Number.isFinite(stored) && stored >= 500 && stored <= 1500 ? stored : 700;
+  });
   const slot = useRef(null), pendingRef = useRef(null), controller = useRef(null), runningRef = useRef(false), coreRef = useRef(null);
   const picks = useRef([]), lookingRef = useRef(null), armedRef = useRef(null), actionRef = useRef(() => {}), gazeActive = useRef(true);
   const overlayFocus = useRef({ active: false, packageName: null });
@@ -71,13 +75,14 @@ function App() {
     picks.current.push({ t: now, id });
     while (picks.current.length && picks.current[0].t < now - 1600) picks.current.shift();
   }, []);
-  const gaze = useGaze({ onGaze, soundStyle: 'pick', onSelect: () => {
+  const gaze = useGaze({ onGaze, soundStyle: 'pick', longBlinkMs: blinkMs, selectOnRelease: true, onSelect: (_cell, startedAt) => {
     if (!gazeActive.current) return;
     const now = performance.now();
-    const prior = picks.current.filter((p) => p.t <= now - 250);
+    const blinkStart = startedAt ?? now;
+    const prior = picks.current.filter((p) => p.t <= blinkStart - 250);
     const sample = prior.length ? prior[prior.length - 1] : picks.current.at(-1);
     const id = sample?.id;
-    if (!id || now - sample.t > 1000) return;
+    if (!id || sample.t > blinkStart || blinkStart - sample.t > 1000) return;
     const previous = armedRef.current;
     if (previous?.id === id && now - previous.at < 8000) {
       armedRef.current = null; setArmed(null);
@@ -91,7 +96,9 @@ function App() {
       armedRef.current = { id, at: now }; setArmed(id);
     }
   } });
-  gazeActive.current = !settings && !cal && (!document.hidden || (android && overlayActive && !!overlayTarget?.packageName && gaze.calibrated));
+  gazeActive.current = !settings && !cal && (android && overlayActive
+    ? !!overlayTarget?.packageName && gaze.calibrated
+    : !document.hidden);
   useEffect(() => { armedRef.current = null; setArmed(null); picks.current = []; }, [settings, cal, pending, running]);
   const refreshOverlayPermissions = useCallback(async () => {
     if (!android) return null;
@@ -333,7 +340,7 @@ function App() {
     <header><div><span className="eyemark">◉</span> <strong>Glance</strong></div><button className="plain" onClick={() => setSettings(true)}>Task & settings</button></header>
     <div className="address"><input aria-label="Web address" value={address} onChange={(e) => setAddress(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && visit()} /><button onClick={visit}>Go</button></div>
     <div className="browser" ref={slot} aria-label="In-app browser">{!native && <p>Mobile browser preview</p>}</div>
-    <div className="message" role="status"><strong>{pending ? pending.question : status}</strong><span>{gaze.calibrated ? 'Look at a tile, then long-blink either eye twice to choose.' : 'Start eye tracking or tap a tile.'}</span></div>
+    <div className="message" role="status"><strong>{pending ? pending.question : status}</strong><span>{gaze.calibrated ? `Look at a tile; hold either eye for ${blinkMs} ms and release, twice to choose.` : 'Start eye tracking or tap a tile.'}</span></div>
     <div className="grid">{actions.map(({ id, label }) => <button key={id} data-gaze-action={id} className={'tile' + (looking === id ? ' looking' : '') + (armed === id ? ' armed' : '')} onClick={() => direct(id)}>{label}{armed === id && <small>Blink again to confirm</small>}</button>)}</div>
     <footer><button className="plain" onClick={() => { if (gaze.status === 'idle' || gaze.status === 'error') { setStartCal(true); void gaze.start(); } else setCal(true); }} disabled={gaze.status === 'loading'}>{gaze.status === 'loading' ? 'Starting camera…' : gaze.status === 'idle' || gaze.status === 'error' ? 'Start eye tracking' : 'Calibrate eyes'}</button>{gaze.status !== 'idle' && <button className="plain" onClick={() => { gaze.stop(); setCal(false); setStartCal(false); }}>Stop camera</button>}</footer>
     {settings && <div className="sheet" role="dialog" aria-modal="true" aria-label="Task and settings"><div className="sheet-head"><h1>Ask Glance</h1><button className="plain" onClick={() => setSettings(false)}>Close</button></div>
@@ -343,6 +350,8 @@ function App() {
       <label>API key <span>(kept only until the app closes)</span><input type="password" autoComplete="off" value={key} onChange={(e) => setKey(e.target.value)} /></label>
       <label>Model <span>(optional)</span><input value={model} onChange={(e) => setModel(e.target.value)} placeholder={provider === 'h' ? 'legacy-model-1' : 'openrouter/free'} /></label>
       <p>Approvals are required before the assistant clicks, types or navigates. Some websites do not accept automated input.</p>
+      <label>Eye hold before release: {blinkMs} ms<input type="range" min="500" max="1500" step="100" value={blinkMs} onChange={(e) => { const value = Number(e.target.value); setBlinkMs(value); localStorage.setItem('glance.blinkHoldMs', String(value)); }} /></label>
+      <p>Choose with either eye: hold and release once to arm, then repeat on the same control within 8 seconds to confirm.</p>
       {android && <section aria-label="Cross-app overlay setup">
         <h2>Cross-app overlay</h2>
         <p>Android can display Glance controls over other apps. Overlay permission is required. Accessibility integration is optional and is needed before Glance can verify or act on another app. Glance pauses and asks before binding controls when the foreground app changes. Once approved, only generic Scroll up, Scroll down, Back, and Pause controls are available; browser tasks and model-generated actions stay disabled.</p>
