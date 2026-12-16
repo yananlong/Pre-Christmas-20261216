@@ -25,8 +25,13 @@ export function VoiceGuideSettings({ guide, setGuide }) {
   </section>;
 }
 
+// Optional build-time defaults from mobile/.env.local (git-ignored). A key set
+// here is built into the APK: never share an APK built with one.
+const BUILD_KEY = import.meta.env?.VITE_FISH_API_KEY || '';
+const BUILD_AGENT = import.meta.env?.VITE_FISH_AGENT_ID || '';
+
 export function initialGuide() {
-  return { voice: savedVoice(), apiKey: '', agentId: savedAgentId(), on: false };
+  return { voice: savedVoice(), apiKey: BUILD_KEY, agentId: savedAgentId() || BUILD_AGENT, on: false };
 }
 
 /** The floating Fish call widget. Each call mints a token with the latest settings. */

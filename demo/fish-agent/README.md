@@ -25,3 +25,4 @@ The page lets you pick the voice the guide speaks with. The list lives in [voice
 | Voix claire | Lucas (Fish Official) | French |
 
 On Android, enter a Fish API key (kept only until the app closes) and the agent ID that `setup-agent.mjs` printed, then tap *Show voice guide*.
+To prefill both on builds made on your machine, copy [mobile/.env.example](../../mobile/.env.example) to `mobile/.env.local` (git-ignored). The key is then built into the APK, so don't share those APKs.
