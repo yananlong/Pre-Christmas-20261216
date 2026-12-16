@@ -103,6 +103,7 @@ function App() {
   }, []);
   const overlayFocus = useRef({ active: false, packageName: null, pendingPackage: null, mode: 'paused' });
   const overlayLifecycle = useRef({ active: false, calibrated: false });
+  const screenOrientation = useRef(innerWidth > innerHeight);
   const permissionPending = useRef(false);
   const cameraAttempt = useRef(0);
   const setupRef = useRef(setupStep);
@@ -173,6 +174,24 @@ function App() {
   useEffect(() => {
     if (!gaze.face.found) { headState.current.anchor = null; scrollGate.current.reset(); picks.current = []; armedRef.current = null; setArmed(null); }
   }, [gaze.face.found]);
+  useEffect(() => {
+    const onResize = () => {
+      const landscape = innerWidth > innerHeight;
+      if (landscape === screenOrientation.current) return;
+      screenOrientation.current = landscape;
+      if (permissionPending.current) return;
+      scrollGate.current.reset();
+      if (setupRef.current && setupRef.current !== 'welcome' && setupRef.current !== 'done') {
+        cameraAttempt.current++; setCameraStarting(false); gaze.stop(); setCal(false);
+        setCameraIssue('Screen orientation changed. Turn on the camera to calibrate for this position.');
+        setSetupStep('camera');
+      } else if (overlayLifecycle.current.calibrated) {
+        gaze.stop(); setCal(false); setStatus('Screen orientation changed. Set up eye tracking again before using gaze.');
+      }
+    };
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, [gaze.stop]);
   useEffect(() => { armedRef.current = null; setArmed(null); picks.current = []; }, [settings, cal, pending, running, setupStep]);
   const refreshOverlayPermissions = useCallback(async () => {
     if (!android) return null;

@@ -7,6 +7,7 @@ import android.app.PendingIntent;
 import android.app.Service;
 import android.content.Context;
 import android.content.Intent;
+import android.content.res.Configuration;
 import android.content.pm.ServiceInfo;
 import android.graphics.Color;
 import android.graphics.Point;
@@ -36,7 +37,7 @@ import org.json.JSONObject;
 import java.util.ArrayList;
 import java.util.List;
 
-/** User-started, visible system overlay session. No screen content is captured. */
+/** User-started, visible system overlay session. No screenshot of another app is taken. */
 public final class GlanceOverlayService extends Service {
     static final String ACTION_START = "org.glance.mobile.overlay.START";
     static final String ACTION_UPDATE = "org.glance.mobile.overlay.UPDATE";
@@ -73,6 +74,7 @@ public final class GlanceOverlayService extends Service {
     private boolean gestureInProgress;
     private boolean choosing;
     private long lastScrollAt = -1;
+    private int orientation;
     private final TouchConfirmation touchConfirmation = new TouchConfirmation();
     private List<Tile> tiles = new ArrayList<>();
 
@@ -90,6 +92,42 @@ public final class GlanceOverlayService extends Service {
         return service != null && GlanceTargetGuard.canAct(service.active, service.paused,
                 service.targetVerified, GlanceAccessibilityService.isConnected(), packageName,
                 service.targetPackage, GlanceAccessibilityService.getForegroundPackage());
+    }
+
+    /** The approved package only while the session is active, unpaused and still in front. */
+    static String approvedTargetPackage() {
+        GlanceOverlayService service = instance;
+        if (service == null) return null;
+        String target = service.targetPackage;
+        return isApprovedTarget(target) ? target : null;
+    }
+
+    /**
+     * Show at most four workflow choices (and no other tiles) for the approved app. Must run on
+     * the main thread. An empty list restores the generic controls.
+     */
+    static boolean setWorkflowChoices(List<GlanceNodePolicy.Choice> choices, String expectedPackage) {
+        GlanceOverlayService service = instance;
+        if (service == null || choices == null || choices.size() > GlanceNodePolicy.MAX_CHOICES ||
+                Looper.myLooper() != service.main.getLooper() || !isApprovedTarget(expectedPackage)) return false;
+        // Never more than four on-screen choices: show only the workflow's choices (the Stop action
+        // stays in the session notification) and pause gaze scrolling while they are visible.
+        List<Tile> next = new ArrayList<>();
+        if (choices.isEmpty()) {
+            next = browsingControls();
+        } else {
+            for (GlanceNodePolicy.Choice choice : choices) next.add(new Tile(choice.id, choice.label));
+        }
+        service.choosing = !choices.isEmpty();
+        service.tiles = next;
+        service.lookingId = null;
+        service.armedId = null;
+        service.touchConfirmation.clear();
+        service.statusMessage = choices.isEmpty()
+                ? "Look at top or bottom centre to scroll. Return to centre before repeating."
+                : "Choose an option. Scrolling is paused. Tap the same tile twice to confirm.";
+        service.renderAll();
+        return true;
     }
 
     static boolean isRunning() {
@@ -254,7 +292,17 @@ public final class GlanceOverlayService extends Service {
         super.onCreate();
         instance = this;
         windowManager = (WindowManager) getSystemService(WINDOW_SERVICE);
+        orientation = getResources().getConfiguration().orientation;
         createNotificationChannel();
+    }
+
+    @Override public void onConfigurationChanged(Configuration configuration) {
+        super.onConfigurationChanged(configuration);
+        if (configuration.orientation != orientation) {
+            orientation = configuration.orientation;
+            // Both calibration and the overlay's screen coordinates have changed.
+            if (active) pauseForUnverifiedTarget();
+        }
     }
 
     @Override public int onStartCommand(Intent intent, int flags, int startId) {
@@ -536,6 +584,7 @@ public final class GlanceOverlayService extends Service {
         }
         if ("stop".equals(id)) { stopSession(); return; }
         if ("pause".equals(id)) {
+            GlanceAccessibilityService.clearNodeSnapshot();
             paused = true;
             statusMessage = "Session paused by the user.";
             tiles.clear();
@@ -561,7 +610,7 @@ public final class GlanceOverlayService extends Service {
             data.put("label", tile.label);
             data.put("targetPackage", targetPackage);
             GlanceOverlayPlugin.emit("select", data);
-            statusMessage = "This tile needs Glance to be open; no action was sent to the target app.";
+            statusMessage = "Choice sent to Glance; no action was sent to the target app.";
             renderStatus();
         }
     }
@@ -614,6 +663,7 @@ public final class GlanceOverlayService extends Service {
     }
 
     private void showTargetChange(String fromPackage, String toPackage) {
+        GlanceAccessibilityService.clearNodeSnapshot();
         paused = true;
         targetVerified = false;
         updatesAllowed = false;
@@ -638,6 +688,7 @@ public final class GlanceOverlayService extends Service {
     }
 
     private void approvePendingTarget() {
+        GlanceAccessibilityService.clearNodeSnapshot();
         if (pendingTargetPackage == null || !GlanceAccessibilityService.isConnected()) {
             pauseForUnverifiedTarget();
             return;
@@ -675,6 +726,7 @@ public final class GlanceOverlayService extends Service {
     }
 
     private void declinePendingTarget() {
+        GlanceAccessibilityService.clearNodeSnapshot();
         if (pendingTargetPackage == null) return;
         String declinedPackage = pendingTargetPackage;
         String declinedLabel = pendingTargetLabel;
@@ -701,6 +753,7 @@ public final class GlanceOverlayService extends Service {
     private void pauseForUnverifiedTarget() { pauseForUnverifiedTarget(true); }
 
     private void pauseForUnverifiedTarget(boolean report) {
+        GlanceAccessibilityService.clearNodeSnapshot();
         if (!active) return;
         if (report) GlanceGazeService.stop(this);
         paused = true;
@@ -724,6 +777,7 @@ public final class GlanceOverlayService extends Service {
 
     private void stopSession() {
         active = false;
+        GlanceAccessibilityService.clearNodeSnapshot();
         GlanceGazeService.stop(this);
         removeTileWindows();
         removePrompt();
@@ -834,6 +888,7 @@ public final class GlanceOverlayService extends Service {
 
     @Override public void onDestroy() {
         active = false;
+        GlanceAccessibilityService.clearNodeSnapshot();
         removeTileWindows();
         removePrompt();
         if (statusView != null && windowManager != null) {
