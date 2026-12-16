@@ -154,8 +154,14 @@ function App() {
     void listen('select', ({ label, targetPackage }) => {
       setOverlayStatus(`${label || 'Native control'} was handled${targetPackage ? ` in ${targetPackage}` : ''}.`);
     });
-    void listen('dismiss', () => { setOverlayActive(false); setOverlayTarget(null); setOverlayStatus('The cross-app overlay was closed.'); });
+    void listen('dismiss', () => {
+      overlayFocus.current = { active: false, packageName: null };
+      gazeActive.current = !document.hidden && gazeActive.current;
+      setOverlayActive(false); setOverlayTarget(null); setOverlayStatus('The cross-app overlay was closed.');
+    });
     void listen('targetChanged', ({ appName }) => {
+      overlayFocus.current = { active: true, packageName: null };
+      gazeActive.current = false;
       controller.current?.abort(); coreRef.current?.cancel();
       pendingRef.current?.resolve(null); pendingRef.current = null; setPending(null); setRunning(false); runningRef.current = false;
       picks.current = []; armedRef.current = null; setArmed(null); lookingRef.current = null; setLooking(null);
@@ -164,28 +170,35 @@ function App() {
       setOverlayStatus(`Switched to ${appName || 'another app'}; controls are paused until you approve that app in the overlay.`);
     });
     void listen('targetApproved', ({ appName, packageName }) => {
+      overlayFocus.current = { active: true, packageName: packageName || null };
       setOverlayActive(true);
       setOverlayTarget(packageName ? { appName: appName || packageName, packageName } : null);
       picks.current = []; armedRef.current = null; setArmed(null); lookingRef.current = null; setLooking(null);
       setOverlayStatus(`${appName || 'App'} approved. Cross-app controls are limited to Scroll up, Scroll down, Back, and Pause.`);
     });
     void listen('targetDeclined', ({ appName }) => {
+      overlayFocus.current = { active: true, packageName: null };
+      gazeActive.current = false;
       gaze.stop(); setCal(false); setStartCal(false);
       setOverlayActive(true);
       setOverlayTarget(null);
       setOverlayStatus(`${appName || 'App'} declined. The overlay remains paused.`);
     });
     void listen('targetUnverified', ({ reason }) => {
+      overlayFocus.current = { active: true, packageName: null };
+      gazeActive.current = false;
       gaze.stop(); setCal(false); setStartCal(false);
       setOverlayActive(true);
       setOverlayTarget(null); setOverlayStatus(`Overlay actions are paused: ${reason || 'the foreground app could not be verified'}.`);
     });
     void listen('cameraUnavailable', ({ reason }) => {
+      gazeActive.current = false;
       gaze.stop();
       setCal(false); setStartCal(false);
       setOverlayStatus(`Background eye tracking could not start: ${reason || 'Android did not grant camera foreground access'}.`);
     });
     void listen('cameraStopped', () => {
+      gazeActive.current = false;
       gaze.stop();
       setCal(false); setStartCal(false);
       setOverlayStatus('Background eye tracking stopped from Android’s foreground notification.');
@@ -297,24 +310,31 @@ function App() {
   const toggleOverlay = async () => {
     try {
       if (overlayActive) {
-        await AndroidOverlay.hide(); setOverlayActive(false); setOverlayTarget(null); setOverlayStatus('Cross-app overlay stopped.');
+        await AndroidOverlay.hide();
+        overlayFocus.current = { active: false, packageName: null };
+        gazeActive.current = !document.hidden && gazeActive.current;
+        setOverlayActive(false); setOverlayTarget(null); setOverlayStatus('Cross-app overlay stopped.');
         return;
       }
       const permissions = await refreshOverlayPermissions();
       if (!permissions?.overlayGranted) { setOverlayStatus('Allow Glance to display over other apps first.'); return; }
+      overlayFocus.current = { active: true, packageName: null };
       await AndroidOverlay.show({ tiles: actions, lookingId: null, armedId: null, cameraActive: gaze.status === 'ready' });
       setOverlayActive(true); setOverlayStatus(permissions.accessibilityEnabled
         ? 'Overlay active. Glance will pause on app changes and ask before binding controls.'
         : 'Overlay visible; actions stay disabled until Android Accessibility integration is enabled.');
       setSettings(false);
-    } catch (error) { setOverlayStatus(`Could not start the overlay: ${error.message}`); }
+    } catch (error) {
+      overlayFocus.current = { active: false, packageName: null };
+      setOverlayActive(false); setOverlayTarget(null); setOverlayStatus(`Could not start the overlay: ${error.message}`);
+    }
   };
   return <main>
     <header><div><span className="eyemark">◉</span> <strong>Glance</strong></div><button className="plain" onClick={() => setSettings(true)}>Task & settings</button></header>
     <div className="address"><input aria-label="Web address" value={address} onChange={(e) => setAddress(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && visit()} /><button onClick={visit}>Go</button></div>
     <div className="browser" ref={slot} aria-label="In-app browser">{!native && <p>Mobile browser preview</p>}</div>
-    <div className="message" role="status"><strong>{pending ? pending.question : status}</strong><span>{gaze.calibrated ? 'Look, then close your eyes twice to choose.' : 'Start eye tracking or tap a tile.'}</span></div>
-    <div className="grid">{actions.map(({ id, label }) => <button key={id} data-gaze-action={id} className={'tile' + (looking === id ? ' looking' : '') + (armed === id ? ' armed' : '')} onClick={() => direct(id)}>{label}{armed === id && <small>Close eyes again</small>}</button>)}</div>
+    <div className="message" role="status"><strong>{pending ? pending.question : status}</strong><span>{gaze.calibrated ? 'Look at a tile, then long-blink either eye twice to choose.' : 'Start eye tracking or tap a tile.'}</span></div>
+    <div className="grid">{actions.map(({ id, label }) => <button key={id} data-gaze-action={id} className={'tile' + (looking === id ? ' looking' : '') + (armed === id ? ' armed' : '')} onClick={() => direct(id)}>{label}{armed === id && <small>Blink again to confirm</small>}</button>)}</div>
     <footer><button className="plain" onClick={() => { if (gaze.status === 'idle' || gaze.status === 'error') { setStartCal(true); void gaze.start(); } else setCal(true); }} disabled={gaze.status === 'loading'}>{gaze.status === 'loading' ? 'Starting camera…' : gaze.status === 'idle' || gaze.status === 'error' ? 'Start eye tracking' : 'Calibrate eyes'}</button>{gaze.status !== 'idle' && <button className="plain" onClick={() => { gaze.stop(); setCal(false); setStartCal(false); }}>Stop camera</button>}</footer>
     {settings && <div className="sheet" role="dialog" aria-modal="true" aria-label="Task and settings"><div className="sheet-head"><h1>Ask Glance</h1><button className="plain" onClick={() => setSettings(false)}>Close</button></div>
       <p>Start a task to share the current website address and screenshots with the model provider. Screenshots may contain private information. The camera stays on this device.</p>
