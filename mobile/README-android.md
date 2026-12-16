@@ -62,8 +62,10 @@ checkout. It verifies the downloaded file's SHA-256 before using it.
 3. On first launch follow eye setup: grant camera access, position your face,
    follow the calibration dot and try the eye-selection practice. Check denial,
    retry, cancellation and **Replay eye setup** in settings. Calibration is
-   session-only; stopping the camera requires calibration again. The tracker
-   requests the front camera at an ideal 640×480 with audio disabled.
+   session-only; stopping the camera or rotating the device requires
+   calibration again, and rotation pauses a cross-app session rather than using
+   stale geometry. The tracker requests the front camera at an ideal 640×480
+   with audio disabled.
 4. Start a browser task and verify the consent prompts and resulting screenshot
    are legible. Background and foreground the app to check that the browser
    surface returns in the same position.
