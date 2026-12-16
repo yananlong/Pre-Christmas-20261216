@@ -64,18 +64,24 @@ checkout. It verifies the downloaded file's SHA-256 before using it.
    then start the overlay from Glance. The persistent notification and the
    on-screen Stop control should both be visible.
 6. To enable cross-app controls, open Android Accessibility settings and
-   explicitly enable **Glance foreground verification and gestures**. Switch
+   explicitly enable **Glance app detection and gestures**. Switch
    to another app. Glance should clear the old tiles, pause, and ask whether to
    use Glance in the newly identified app. Choose **Keep paused** and confirm
    no actions are sent. Start a fresh overlay session and choose **Use in this
-   app**; try selecting the generic Scroll up, Scroll down, Back, and Pause
-   controls by holding either eye closed for the configured time (700 ms by
+   app**. The prompt also supports eye holds: look left for Use and right for
+   Keep paused. Try selecting the compact Back, Scroll, Pause, Stop, and Head
+   motion controls by holding either eye closed for the configured time (700 ms by
    default) and releasing, twice over the same tile within eight seconds.
    A short closure, loss of face, or a gap in camera frames cancels the hold.
    Adjust the hold time from 500 to 1500 ms in Task & settings. If the background
    camera stream is suspended, two deliberate taps on the same tile are the
    native fallback. Switch apps again and confirm the new app is paused for
    approval. Stop from the overlay pill and from the notification action.
+7. Use the persistent **Head motion On/Off** switch. When On, the first valid
+   head pose becomes neutral and subsequent movement adds a bounded offset to
+   gaze focus. The switch never sends navigation; when Off, gaze and blink
+   selection remain available. This experimental focus assist needs testing on
+   a real device; head motion alone never selects a control.
 
 The native Java module can be checked without a device using:
 
@@ -117,22 +123,26 @@ cd mobile/android
   type with a declared overlay-session purpose; Android may restrict this type
   and store/device behavior varies. See [Android's special-use service type
   reference](https://developer.android.com/reference/android/content/pm/ServiceInfo#FOREGROUND_SERVICE_TYPE_SPECIAL_USE).
-- Overlay drawing works without Accessibility. Cross-app target verification
+- Overlay drawing works without Accessibility. Cross-app target matching
   and the built-in Scroll/Back actions require a separate, optional
   Accessibility service that the user enables in Android settings. It reads
-  only foreground package names from window-state events and sends only
-  explicitly double-tapped scroll or Back actions. It does not read the
+  only source package names from window-state events and sends only
+  explicitly confirmed scroll or Back actions. It does not read the
   target app's accessibility tree, text, or screenshots. When a foreground
   package changes, Glance pauses, discards old tiles, and asks before binding
   the newly detected app. If the service is disconnected or cannot identify
-  the foreground package, it fails closed. App names may fall back to package
-  IDs when Android does not expose a label.
+  a package, it fails closed. An event's package is its source, not a guaranteed
+  foreground query: delayed, absent, or non-activity events can leave the last
+  reported package stale. This check cannot guarantee detection of every app
+  switch, especially on OEM Android versions. App names may fall back to package
+  IDs when Android does not expose a label. See [Android's AccessibilityEvent
+  reference](https://developer.android.com/reference/android/view/accessibility/AccessibilityEvent).
 - Cross-app controls are currently generic and have no screen understanding or
   model-driven actions for other apps. This build does not capture another
   app's screen or send it to a provider. After the user starts eye tracking,
   Android also attempts a camera foreground service while the overlay session
   is active. The shared WebView gaze loop can then highlight and select a
-  control with two deliberate blinks, including closing only one eye; native
+  control with two deliberate holds and releases of either eye; native
   two-tap selection remains available if the camera stream pauses. This
   background camera path and blink selection have **not been tested on a
   physical Android device** and may be blocked or suspended by Android, the

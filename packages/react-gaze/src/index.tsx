@@ -68,7 +68,7 @@ export interface SmoothingOptions {
 
 export interface UseGazeOptions {
   /** Called on every smoothed estimate (pixels, viewport coords). */
-  onGaze?: (p: { x: number; y: number; fx: number; fy: number }) => void;
+  onGaze?: (p: { x: number; y: number; fx: number; fy: number; head: [number, number, number] | null }) => void;
   smoothing?: SmoothingOptions;
   /** URL prefix that serves `web/model.json` (BlazeGaze weights). Default: page base URL. */
   modelBaseUrl?: string;
@@ -287,7 +287,7 @@ export function useGaze(opts: UseGazeOptions = {}) {
     quadHist.current.push({ t: now, q });
     while (quadHist.current.length && quadHist.current[0].t < now - 1500) quadHist.current.shift();
     if (q !== quadRef.current) { quadRef.current = q; setQuadrant(q); }
-    cb.current?.({ x: sx, y: sy, fx: sx / innerWidth, fy: sy / innerHeight });
+    cb.current?.({ x: sx, y: sy, fx: sx / innerWidth, fy: sy / innerHeight, head: r.head });
   }, []);
 
   const start = useCallback(async () => {

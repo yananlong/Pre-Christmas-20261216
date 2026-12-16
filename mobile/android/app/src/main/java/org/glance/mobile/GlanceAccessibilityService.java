@@ -34,6 +34,9 @@ public final class GlanceAccessibilityService extends AccessibilityService {
             GlanceOverlayService.onForegroundUnverified();
             return;
         }
+        // Our own overlay windows can generate events while a different app is
+        // visible. They are not evidence that Glance's activity is foreground.
+        if (getPackageName().contentEquals(packageName) && !MainActivity.foreground) return;
         foregroundPackage = packageName.toString();
         GlanceOverlayService.onForegroundPackageChanged(foregroundPackage);
     }
