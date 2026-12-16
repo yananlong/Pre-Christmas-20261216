@@ -22,6 +22,17 @@ header { min-height: 32px; }
 .tile small { display: block; margin-top: .35em; font-size: .7rem; font-weight: 400; }
 footer { display: flex; justify-content: space-between; font-size: .85rem; }
 .camera-error { color: #8e2020; background: #fff1ef; padding: .5rem .7rem; border-radius: 8px; font-size: .85rem; }
+.eye-setup, .setup-practice { position: fixed; z-index: 80; inset: 0; background: #f7f7f4; color: #141414; overflow: auto; padding: max(18px, env(safe-area-inset-top)) max(18px, env(safe-area-inset-right)) max(18px, env(safe-area-inset-bottom)) max(18px, env(safe-area-inset-left)); }
+.eye-setup { display: flex; align-items: center; justify-content: center; }
+.eye-setup-card { width: min(100%, 480px); max-height: 100%; overflow: auto; display: flex; flex-direction: column; gap: 12px; }
+.eye-setup-card h1, .practice-copy h1 { margin: 0; font-size: clamp(1.5rem, 6vw, 2rem); line-height: 1.15; }
+.eye-setup-card p, .practice-copy p { margin: 0; line-height: 1.45; }
+.eye-setup-card ul { padding-left: 1.3rem; line-height: 1.4; margin: 0; }.eye-setup-card li { margin-bottom: .5rem; }
+.setup-mark, .face-indicator { color: #188870; font-size: 3rem; line-height: 1; }.face-indicator.found { color: #08745e; }
+.setup-error { color: #8e2020; background: #fff1ef; padding: .7rem; border-radius: 8px; }
+.setup-practice { overflow: hidden; }.practice-copy { max-width: 95%; display: flex; flex-direction: column; align-items: flex-start; gap: .6rem; }
+.practice-target { position: absolute; right: 5%; bottom: 8%; width: 40%; height: 22%; min-height: 96px; border: 2px solid #8a8a86; background: white; border-radius: 18px; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 10px; font-weight: 700; }
+.practice-target.looking { background: #82d1bb; border-color: #16836b; }.practice-target.armed { background: #f7cae4; border-color: #c7669e; }.practice-target small { font-size: .75rem; margin-top: .5rem; }
 .sheet { position: fixed; z-index: 30; inset: 0; overflow-y: auto; background: #f7f7f4; padding: max(20px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right)) max(20px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left)); }
 .sheet h1 { font-size: 1.5rem; }.sheet p { max-width: 650px; line-height: 1.45; }.sheet label { display: block; margin: 1rem 0; font-weight: 600; }.sheet label input, .sheet label textarea, .sheet label select { margin-top: .35rem; font-weight: 400; }.primary { width: 100%; background: #167a65; color: #fff; font-weight: 700; border: 0; padding: 1rem; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; }
