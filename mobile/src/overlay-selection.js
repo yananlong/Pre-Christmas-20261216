@@ -5,9 +5,13 @@ export function overlayFocusAt(x, y, prompt) {
   return controls[(y < 0.5 ? 0 : 2) + (x < 0.5 ? 0 : 1)];
 }
 
-/** Browsing has a single Controls tile in the middle-left; top/bottom centre scroll. */
+/** Browsing quadrants over any approved app: top-left, top-right, bottom-left, bottom-right. */
+export const BROWSE_CONTROLS = Object.freeze(['up', 'back', 'down', 'controls']);
+
+/** Browsing shows four quadrant controls; the top/bottom centre edges scroll and never select. */
 export function browseFocusAt(x, y) {
-  return x < 0.5 && y >= 0.35 && y < 0.65 ? 'controls' : null;
+  if (scrollZoneAt(x, y)) return null;
+  return BROWSE_CONTROLS[(y < 0.5 ? 0 : 2) + (x < 0.5 ? 0 : 1)];
 }
 
 export function scrollZoneAt(x, y) {

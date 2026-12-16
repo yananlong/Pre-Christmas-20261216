@@ -75,20 +75,25 @@ export function findNodes(snapshot, criteria = {}) {
   });
 }
 
+/** The four browsing controls shown over any approved app, in quadrant order. */
+export const BROWSE_TILE_IDS = Object.freeze(['up', 'back', 'down', 'controls']);
+
 /**
- * Tile ids in the order the overlay draws them (two columns, row by row): only the choices,
- * so that no more than four tiles are ever on screen, or the single browsing 'controls' tile
- * when there are none. Use with tileAt() to map a normalised gaze point to a tile.
+ * Tile ids in the order the overlay draws them (quadrants: top-left, top-right, bottom-left,
+ * bottom-right): only the choices, so that no more than four tiles are ever on screen, or the
+ * four browsing controls when there are none. Use with tileAt() to map a normalised gaze point.
  */
 export function tileIds(choices) {
-  return choices.length ? choices.map((choice) => choice.id) : ['controls'];
+  return choices.length ? choices.map((choice) => choice.id) : [...BROWSE_TILE_IDS];
 }
 
-/** Region of a two-column overlay grid under normalised screen coordinates (0..1). */
+/**
+ * Tile in the screen quadrant under normalised coordinates (0..1). The grid is always 2×2, so a
+ * tile keeps its quadrant whatever the number of choices; an empty quadrant gives null.
+ */
 export function tileAt(x, y, ids) {
   if (!ids.length) return null;
-  const rows = Math.ceil(ids.length / 2);
-  const row = Math.max(0, Math.min(rows - 1, Math.floor(y * rows)));
+  const row = y < 0.5 ? 0 : 1;
   const column = x < 0.5 ? 0 : 1;
   return ids[row * 2 + column] ?? null;
 }
