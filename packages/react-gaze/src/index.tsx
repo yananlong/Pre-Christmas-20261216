@@ -1,5 +1,6 @@
 import { TripleBlinkDetector } from "./blinks";
 import { selectPreBlinkCell } from "./eyeSelection.js";
+import { ReleaseBlinkDetector } from "./releaseBlink.js";
 import { playCellTone } from "./sound";
 import { PICK_SOUND_GATE_MS, playConfirm, startBuildUp, stopBuildUp } from "./pickSound";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -75,6 +76,8 @@ export interface UseGazeOptions {
   clickRefine?: boolean;
   /** Eyes closed this long (ms) counts as a select. Long enough that a natural blink never fires it. Default 400. */
   longBlinkMs?: number;
+  /** Wait until the eyes reopen after the hold before selecting. Default false. */
+  selectOnRelease?: boolean;
   /** Initial screen grid: 2 (four quadrants, default) or 3 (nine cells). Switch later with `setGrid`. */
   grid?: GridSize;
   /** Play a sound when a long blink selects a cell. Default true. */
@@ -86,7 +89,7 @@ export interface UseGazeOptions {
    */
   soundStyle?: "tones" | "pick";
   /** Fired on a long blink with the quadrant you were looking at just before closing your eyes. */
-  onSelect?: (q: Quadrant) => void;
+  onSelect?: (q: Quadrant, blinkStartedAt?: number) => void;
   /** Fired when three quick blinks are detected in a row (see `TripleBlinkDetector`). Only while calibrated. */
   onTripleBlink?: () => void;
   /** Fired when the eyes reopen after a short blink (one that did not reach `longBlinkMs`), with the cell you were
@@ -168,11 +171,14 @@ export function useGaze(opts: UseGazeOptions = {}) {
   const soundOn = useRef(true); soundOn.current = opts.sound ?? true;
   const pickSounds = useRef(false); pickSounds.current = opts.soundStyle === "pick";
   const longBlinkMs = useRef(opts.longBlinkMs ?? 400); longBlinkMs.current = opts.longBlinkMs ?? 400;
+  const selectOnRelease = useRef(opts.selectOnRelease ?? false); selectOnRelease.current = opts.selectOnRelease ?? false;
   const [grid, setGridState] = useState<GridSize>(opts.grid ?? 2);
   const gridRef = useRef<GridSize>(grid);
   const quadRef = useRef<Quadrant | null>(null);
   const quadHist = useRef<{ t: number; q: Quadrant }[]>([]);
   const blink = useRef<{ since: number; last: number; quad: Quadrant | null; fired: boolean; sounding?: boolean } | null>(null);
+  const releaseBlink = useRef(new ReleaseBlinkDetector<Quadrant>());
+  const releaseSounding = useRef(false);
   const distEma = useRef(0);
   const calDist = useRef<number | null>(null);
   const distSamples = useRef<number[]>([]);
@@ -215,7 +221,28 @@ export function useGaze(opts: UseGazeOptions = {}) {
     } else if (triple.current.count) { triple.current.reset(); setBlinkCount(0); }
 
     // Long blink = select. Only counts when the face is visible and eyes are closed (not a lost face).
-    if (!calibrating.current && calibratedRef.current) {
+    if (!calibrating.current && calibratedRef.current && selectOnRelease.current) {
+      const cell = selectPreBlinkCell(quadHist.current, now, quadRef.current);
+      const result = releaseBlink.current.step(now, r.face, r.open, cell, longBlinkMs.current);
+      if (result.type === "hold") {
+        setBlinkProgress((v) => (Math.abs(v - result.progress) > 0.04 || result.progress === 1 ? result.progress : v));
+        if (soundOn.current && pickSounds.current && !releaseSounding.current && result.cell !== null && result.duration >= PICK_SOUND_GATE_MS) {
+          releaseSounding.current = true;
+          startBuildUp(result.thresholdMs - result.duration);
+        }
+      } else {
+        if (releaseSounding.current) stopBuildUp();
+        releaseSounding.current = false;
+        setBlinkProgress(0);
+        if (result.type === "select" && result.cell !== null) {
+          setSelected({ quadrant: result.cell, at: Date.now() });
+          if (soundOn.current) { if (pickSounds.current) playConfirm(); else playCellTone(result.cell); }
+          onSelect.current?.(result.cell, result.since);
+        } else if (result.type === "short" && result.cell !== null) {
+          onBlink.current?.(result.cell, result.duration);
+        }
+      }
+    } else if (!calibrating.current && calibratedRef.current) {
       if (r.face && !r.open) {
         let bl = blink.current;
         if (!bl || now - bl.last > 400) {
@@ -420,6 +447,7 @@ export function useGaze(opts: UseGazeOptions = {}) {
   const setGrid = useCallback((g: GridSize) => {
     gridRef.current = g; setGridState(g);
     quadRef.current = null; quadHist.current = []; blink.current = null;
+    releaseBlink.current.reset(); releaseSounding.current = false; stopBuildUp();
     setQuadrant(null); setBlinkProgress(0); setSelected(null);
   }, []);
 
@@ -427,6 +455,7 @@ export function useGaze(opts: UseGazeOptions = {}) {
     stopInternal();
     setStatus("idle"); setGaze(null); setCalibrated(false); calibratedRef.current = false; raw.current = null;
     setQuadrant(null); quadRef.current = null; blink.current = null; setBlinkProgress(0); setSelected(null);
+    releaseBlink.current.reset(); releaseSounding.current = false; stopBuildUp();
     calDist.current = null; distEma.current = 0; setDistance({ status: "no-face", cm: 0, ref: DEFAULT_DISTANCE_CM, ratio: 0 });
     setFace({ found: false, distance: 0 });
   }, []);
