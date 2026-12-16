@@ -1,7 +1,7 @@
 // Which model runs a browser task.
-// H Company is the default. A Modal API key (proxy token `wk-….ws-…`), endpoint
-// and model name supplement it: they run the agent when H Company is selected
-// but its key is empty, and whenever Modal is selected. OpenRouter is separate.
+// A Modal API key (proxy token `wk-….ws-…`) replaces H Company whenever it is
+// filled in, including when an H Company key is also present. The endpoint and
+// model name have to be filled in too. OpenRouter stays its own provider.
 
 export function modalChatUrl(base) {
   const raw = String(base || '').trim();
@@ -23,8 +23,8 @@ export function modalConfig(s) {
 }
 
 export function usesModal(s) {
-  if (s?.provider === 'modal') return true;
-  return s?.provider !== 'openrouter' && !String(s?.key || '').trim() && modalConfig(s).ready;
+  if (s?.provider === 'openrouter') return false;
+  return !!String(s?.modalKey || '').trim();
 }
 
 /** Resolved request target. `thinking` turns on H Company's thinking template flag. */
@@ -59,7 +59,7 @@ export function providerReady(s) {
 }
 
 export function missingProviderMessage(s) {
-  if (s?.provider === 'modal') return 'Add your Modal API key, endpoint URL and model name.';
   if (s?.provider === 'openrouter') return 'Add an OpenRouter API key for this session.';
-  return 'Add an H Company API key, or a Modal API key, endpoint and model.';
+  if (usesModal(s) || s?.provider === 'modal') return 'Add your Modal API key, endpoint URL and model name. The Modal key replaces H Company.';
+  return 'Add a Modal API key, endpoint URL and model name. That replaces the H Company key.';
 }

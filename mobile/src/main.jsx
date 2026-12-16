@@ -538,7 +538,7 @@ function App() {
         if (next !== 'modal' && provider !== 'modal' && next !== provider) { setKey(''); setModel(''); }
         setProvider(next);
       }}><option value="h">H Company</option><option value="modal">Modal</option><option value="openrouter">OpenRouter</option></select></label>
-      <p>H Company is the agent. A Modal API key runs it when the H Company key is empty, and whenever Modal is selected. Keys stay in memory until the app closes.</p>
+      <p>A Modal API key replaces H Company. Fill in the key, an https endpoint and a model name, and tasks run on Modal even if an H Company key is also filled in. Clear the Modal key to use H Company. OpenRouter is separate. Keys stay in memory until the app closes.</p>
       {provider !== 'modal' && <>
         <label>{provider === 'openrouter' ? 'OpenRouter' : 'H Company'} API key <span>(kept only until the app closes)</span><input type="password" autoComplete="off" value={key} onChange={(e) => setKey(e.target.value)} /></label>
         <label>Model <span>(optional)</span><input value={model} onChange={(e) => setModel(e.target.value)} placeholder={provider === 'h' ? 'holo3-1-35b-a3b' : 'openrouter/free'} /></label>
