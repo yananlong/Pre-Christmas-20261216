@@ -2,11 +2,13 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { browseFocusAt, confirmAction, GazeScroll, overlayFocusAt, preBlinkAction } from '../src/overlay-selection.js';
 
-test('four choice quadrants, browsing control and consent map to the visible controls', () => {
+test('four choice quadrants, four browsing quadrants and consent map to the visible controls', () => {
   assert.deepEqual([overlayFocusAt(.25, .25), overlayFocusAt(.75, .25), overlayFocusAt(.25, .75),
     overlayFocusAt(.75, .75)], ['back', 'head', 'pause', 'close']);
-  assert.equal(browseFocusAt(.25, .5), 'controls');
-  assert.equal(browseFocusAt(.5, .05), null);
+  assert.deepEqual([browseFocusAt(.25, .25), browseFocusAt(.75, .25), browseFocusAt(.25, .75),
+    browseFocusAt(.75, .75)], ['up', 'back', 'down', 'controls'], 'browsing shows four quadrants over any app');
+  assert.equal(browseFocusAt(.5, .05), null, 'top centre scrolls, it never selects');
+  assert.equal(browseFocusAt(.5, .95), null, 'bottom centre scrolls, it never selects');
   assert.equal(overlayFocusAt(.2, .5, true), 'approve');
   assert.equal(overlayFocusAt(.8, .5, true), 'decline');
 });

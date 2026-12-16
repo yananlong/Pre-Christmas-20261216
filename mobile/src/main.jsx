@@ -485,7 +485,7 @@ function App() {
       return;
     }
     if (overlayFocus.current.active && targetPackage) {
-      if (['controls', 'back', 'pause', 'close'].includes(name)) {
+      if (['up', 'down', 'controls', 'back', 'pause', 'close'].includes(name)) {
         try { await AndroidOverlay.select({ id: name, expectedPackage: targetPackage }); }
         catch (error) { setOverlayStatus(`The native action was rejected: ${error.message}`); }
       }
@@ -507,7 +507,7 @@ function App() {
     catch (error) { setOverlayStatus(`The native control was rejected: ${error.message}`); }
   };
   let actions = [];
-  if (overlayTarget) actions = overlayMode === 'browsing' ? [{ id: 'controls', label: 'Controls' }] :
+  if (overlayTarget) actions = overlayMode === 'browsing' ? [{ id: 'up', label: 'Scroll up' }, { id: 'back', label: 'Back' }, { id: 'down', label: 'Scroll down' }, { id: 'controls', label: 'Controls' }] :
     [{ id: 'back', label: 'Back' }, { id: 'head', label: `Head motion ${headEnabled ? 'On' : 'Off'}` }, { id: 'pause', label: 'Pause' }, { id: 'close', label: 'Close controls' }];
   else if (pending) actions = [...pending.options.map((value) => ({ id: `answer:${value}`, label: value })), { id: 'stop', label: 'Stop' }];
   else if (running) actions = [{ id: 'stop', label: 'Stop' }];

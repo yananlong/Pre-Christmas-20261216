@@ -138,14 +138,18 @@ test('findNodes filters by id, text, and capability', () => {
   assert.deepEqual(findNodes(undefined, {}), []);
 });
 
-test('gaze points map onto the overlay grid in drawing order', () => {
+test('gaze points map onto the fixed 2x2 overlay quadrants in drawing order', () => {
   const ids = tileIds([{ id: 'like', label: 'Like' }, { id: 'skip', label: 'Skip' }, { id: 'more', label: 'More' }]);
   assert.deepEqual(ids, ['like', 'skip', 'more']);
   assert.equal(tileAt(0.2, 0.1, ids), 'like');
   assert.equal(tileAt(0.8, 0.1, ids), 'skip');
   assert.equal(tileAt(0.2, 0.9, ids), 'more');
   assert.equal(tileAt(0.8, 0.9, ids), null);
-  assert.deepEqual(tileIds([]), ['controls']);
+  assert.deepEqual(tileIds([]), ['up', 'back', 'down', 'controls']);
+  const two = ['yes', 'no'];
+  assert.equal(tileAt(0.2, 0.2, two), 'yes', 'a tile keeps its quadrant whatever the count');
+  assert.equal(tileAt(0.8, 0.2, two), 'no');
+  assert.equal(tileAt(0.2, 0.8, two), null, 'empty quadrants select nothing');
   const four = tileIds([{ id: 'a' }, { id: 'b' }, { id: 'c' }, { id: 'd' }]);
   assert.equal(four.length, 4, 'no extra Pause/Stop tiles beyond four choices');
   assert.equal(tileAt(0.5, 0.5, []), null);

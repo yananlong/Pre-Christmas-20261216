@@ -53,7 +53,11 @@ public final class GlanceOverlayService extends Service {
     }
 
     private final Handler main = new Handler(Looper.getMainLooper());
+    private static final int QUADRANTS = 4;
+    private static final String BROWSING_STATUS =
+            "Four quadrants: Scroll up, Back, Scroll down, Controls. Top or bottom centre also scrolls.";
     private final List<TileWindow> tileWindows = new ArrayList<>();
+    private final List<View> quadrantFrames = new ArrayList<>();
     private WindowManager windowManager;
     private TextView statusView;
     private LinearLayout promptView;
@@ -124,7 +128,7 @@ public final class GlanceOverlayService extends Service {
         service.armedId = null;
         service.touchConfirmation.clear();
         service.statusMessage = choices.isEmpty()
-                ? "Look at top or bottom centre to scroll. Return to centre before repeating."
+                ? BROWSING_STATUS
                 : "Choose an option. Scrolling is paused. Tap the same tile twice to confirm.";
         service.renderAll();
         return true;
@@ -421,10 +425,10 @@ public final class GlanceOverlayService extends Service {
     private void renderTiles() {
         removeTileWindows();
         if (!active || !targetVerified || paused || gestureInProgress || windowManager == null) return;
-        int count = tiles.size();
+        int count = Math.min(tiles.size(), QUADRANTS);
         if (count == 0) return;
-        int columns = 2;
-        int rows = (count + columns - 1) / columns;
+        // A fixed 2×2 grid: tile i always owns quadrant i, matching the gaze mapping in JS.
+        int columns = 2, rows = 2;
         Point screen = screenSize();
         int gap = dp(8);
         int cellWidth = Math.min(dp(168), Math.max(dp(56), screen.x / columns - gap * 2));
@@ -434,6 +438,11 @@ public final class GlanceOverlayService extends Service {
         for (int i = 0; i < count; i++) {
             final Tile tile = tiles.get(i);
             int row = i / columns, column = i % columns;
+            if (!addQuadrantFrame(tile.id, column * screen.x / columns, row * screen.y / rows,
+                    screen.x / columns, screen.y / rows, gap)) {
+                setStatus("Android did not allow the overlay window.");
+                break;
+            }
             TextView cell = new TextView(this);
             cell.setGravity(Gravity.CENTER);
             cell.setTextColor(Color.WHITE);
@@ -461,6 +470,41 @@ public final class GlanceOverlayService extends Service {
                 setStatus("Android did not allow the overlay window.");
                 break;
             }
+        }
+    }
+
+    /**
+     * A see-through outline filling one quadrant, so the four options read as quadrants. It is
+     * never touchable and stays below Android 12's 0.8 opacity limit, so touches reach the app.
+     */
+    private boolean addQuadrantFrame(String id, int x, int y, int width, int height, int inset) {
+        View frame = new View(this);
+        boolean armed = id != null && id.equals(armedId);
+        boolean looking = id != null && id.equals(lookingId);
+        GradientDrawable bg = new GradientDrawable();
+        bg.setColor(armed ? Color.argb(70, 190, 74, 138) : looking ? Color.argb(60, 28, 137, 112) : Color.argb(18, 22, 28, 32));
+        bg.setCornerRadius(dp(24));
+        bg.setStroke(dp(armed || looking ? 4 : 2), armed ? Color.rgb(246, 189, 221) : looking ? Color.rgb(139, 231, 205) : Color.argb(150, 255, 255, 255));
+        frame.setBackground(bg);
+        frame.setFocusable(false);
+        frame.setClickable(false);
+        WindowManager.LayoutParams params = new WindowManager.LayoutParams(
+                Math.max(1, width - inset * 2), Math.max(1, height - inset * 2), overlayWindowType(),
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE |
+                        WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE |
+                        WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL |
+                        WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+                android.graphics.PixelFormat.TRANSLUCENT);
+        params.gravity = Gravity.TOP | Gravity.LEFT;
+        params.x = x + inset;
+        params.y = y + inset;
+        params.alpha = 0.7f;
+        try {
+            windowManager.addView(frame, params);
+            quadrantFrames.add(frame);
+            return true;
+        } catch (WindowManager.BadTokenException | SecurityException error) {
+            return false;
         }
     }
 
@@ -620,7 +664,7 @@ public final class GlanceOverlayService extends Service {
         lookingId = null; armedId = null; touchConfirmation.clear();
         tiles = next ? choiceControls() : browsingControls();
         statusMessage = next ? "Controls open. Scrolling is paused until Close." :
-                "Look at top or bottom centre to scroll. Return to centre before repeating.";
+                BROWSING_STATUS;
         renderAll();
         JSObject data = new JSObject();
         data.put("mode", next ? "choices" : "browsing");
@@ -712,7 +756,7 @@ public final class GlanceOverlayService extends Service {
         touchConfirmation.clear();
         choosing = false;
         lastScrollAt = -1;
-        statusMessage = "Look at top or bottom centre to scroll. Return to centre before repeating.";
+        statusMessage = BROWSING_STATUS;
         tiles = browsingControls();
         removePrompt();
         renderAll();
@@ -796,6 +840,10 @@ public final class GlanceOverlayService extends Service {
             try { windowManager.removeViewImmediate(window.view); } catch (RuntimeException ignored) {}
         }
         tileWindows.clear();
+        for (View frame : quadrantFrames) {
+            try { windowManager.removeViewImmediate(frame); } catch (RuntimeException ignored) {}
+        }
+        quadrantFrames.clear();
     }
 
     private void removePrompt() {
@@ -865,8 +913,12 @@ public final class GlanceOverlayService extends Service {
         return parsed;
     }
 
+    /** Four quadrant controls over any approved app: top-left, top-right, bottom-left, bottom-right. */
     private static List<Tile> browsingControls() {
         List<Tile> controls = new ArrayList<>();
+        controls.add(new Tile("up", "Scroll up"));
+        controls.add(new Tile("back", "Back"));
+        controls.add(new Tile("down", "Scroll down"));
         controls.add(new Tile("controls", "Controls"));
         return controls;
     }

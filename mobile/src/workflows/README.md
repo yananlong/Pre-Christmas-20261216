@@ -83,8 +83,10 @@ ones, and discard the snapshot.
 characters. The overlay shows only the choices (never more than four tiles) and pauses gaze scrolling
 while they are visible; Stop stays in the session notification. The user confirms by selecting a
 tile twice within eight seconds (two deliberate eye holds, or two taps). `clearChoices()`
-restores the browsing controls and gaze scrolling. `tileIds(choices)` and `tileAt(x, y, ids)` give the draw order
-and region lookup used for gaze.
+restores the four browsing quadrants (Scroll up, Back, Scroll down, Controls) and gaze scrolling.
+`tileIds(choices)` and `tileAt(x, y, ids)` give the draw order and quadrant lookup used for gaze:
+the grid is always 2×2, so choice *i* always sits in quadrant *i* (top-left, top-right,
+bottom-left, bottom-right) and an empty quadrant selects nothing.
 
 ### Events
 
