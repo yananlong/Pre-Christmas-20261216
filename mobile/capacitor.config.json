@@ -1,0 +1,7 @@
+{
+  "appId": "org.glance.mobile",
+  "appName": "Glance",
+  "webDir": "dist",
+  "ios": { "contentInset": "always" },
+  "server": { "hostname": "localhost" }
+}
