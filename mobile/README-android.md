@@ -8,6 +8,8 @@ An optional Android overlay session can display action tiles over another app.
 ## Requirements
 
 - Node.js 22 or later and npm.
+- Rust and Cargo, with the `wasm32-unknown-unknown` target installed (the
+  build bundles the on-device task state machine as WebAssembly).
 - JDK 17 or later (the project has been built with JDK 21).
 - Android SDK Platform 36, Android SDK Build Tools, and Platform Tools (`adb`).
 - An Android device or emulator running Android 7.0 / API 24 or later. Eye
@@ -15,7 +17,8 @@ An optional Android overlay session can display action tiles over another app.
   and the on-screen controls remain available without it.
 
 Set `JAVA_HOME` and `ANDROID_HOME` (or `ANDROID_SDK_ROOT`) for your machine.
-No Android Studio project setup is required; Gradle uses the checked-in wrapper.
+Run `rustup target add wasm32-unknown-unknown` if needed. No Android Studio
+project setup is required; Gradle uses the checked-in wrapper.
 
 ## Build and install a debug APK
 
@@ -90,6 +93,9 @@ cd mobile/android
 - The provider API key is held in app memory for the current session and is
   sent to that provider in the request authorization header. It is not exposed
   to the website in the separate browser view.
+- The browser agent's task state machine and action validation run in a local
+  Rust/WASM module. JavaScript handles browser operations and provider network
+  I/O; task inputs and model replies are still sent to the selected provider.
 - Top-level browser navigation is restricted to HTTPS. File and content URL
   access, mixed content, popups, TLS certificate exceptions, and third-party
   cookies are disabled. Some sites that depend on third-party cookies or

@@ -1,20 +1,23 @@
 {
-  "name": "glance-mobile-android",
+  "name": "glance-mobile",
   "private": true,
   "version": "0.1.0",
   "type": "module",
   "scripts": {
     "assets": "node scripts/assets.mjs",
-    "build": "npm run assets && vite build",
+    "wasm": "node scripts/build-wasm.mjs",
+    "predev": "npm run assets && npm run wasm",
+    "build": "npm run assets && npm run wasm && vite build",
     "dev": "vite --host 127.0.0.1",
-    "test": "node --test tests/*.test.mjs"
+    "test": "npm run wasm && cargo test --locked --manifest-path core/Cargo.toml && node --test tests/*.test.mjs"
   },
   "dependencies": {
     "@capacitor/core": "^8.0.0",
+    "@capacitor/android": "^8.0.0",
+    "@capacitor/ios": "^8.0.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
-    "react-gaze-tracker": "file:../packages/react-gaze",
-    "@capacitor/android": "^8.0.0"
+    "react-gaze-tracker": "file:../packages/react-gaze"
   },
   "devDependencies": {
     "@capacitor/cli": "^8.0.0",
