@@ -94,7 +94,15 @@ The native Java module can be checked without a device using:
 ```sh
 cd mobile/android
 ./gradlew :app:compileDebugJavaWithJavac
+./gradlew :app:testDebugUnitTest
 ```
+
+Workflow capabilities (a snapshot of an allow-listed app, node click/scroll, and
+at most four choices) are described in `src/workflows/README.md`. On a device,
+after approving an allow-listed app, verify that `getForegroundSnapshot()` returns
+labels but no password or typed text, that switching apps pauses and invalidates
+earlier node ids, and that stopping the overlay makes every call return
+`blocked`.
 
 ## Privacy and limits
 
@@ -129,23 +137,33 @@ cd mobile/android
   type with a declared overlay-session purpose; Android may restrict this type
   and store/device behavior varies. See [Android's special-use service type
   reference](https://developer.android.com/reference/android/content/pm/ServiceInfo#FOREGROUND_SERVICE_TYPE_SPECIAL_USE).
-- Overlay drawing works without Accessibility. Cross-app target matching
-  and the built-in Scroll/Back actions require a separate, optional
-  Accessibility service that the user enables in Android settings. It reads
-  only source package names from window-state events and sends only
-  explicitly confirmed scroll or Back actions. It does not read the
-  target app's accessibility tree, text, or screenshots. When a foreground
-  package changes, Glance pauses, discards old tiles, and asks before binding
-  the newly detected app. If the service is disconnected or cannot identify
-  a package, it fails closed. An event's package is its source, not a guaranteed
-  foreground query: delayed, absent, or non-activity events can leave the last
-  reported package stale. This check cannot guarantee detection of every app
-  switch, especially on OEM Android versions. App names may fall back to package
-  IDs when Android does not expose a label. See [Android's AccessibilityEvent
-  reference](https://developer.android.com/reference/android/view/accessibility/AccessibilityEvent).
-- Cross-app controls are currently generic and have no screen understanding or
+- Overlay drawing works without Accessibility. Cross-app target matching,
+  the built-in Scroll/Back actions and workflow capabilities require a separate,
+  optional Accessibility service that the user enables in Android settings. It
+  subscribes only to window-state events, which give source package names, and
+  sends only explicitly confirmed scroll, Back or node actions. When a foreground
+  package changes, Glance pauses, discards old tiles and held nodes, and asks
+  before binding the newly detected app. If the service is disconnected or
+  cannot identify a package, it fails closed. An event's package is its source,
+  not a guaranteed foreground query: delayed, absent, or non-activity events can
+  leave the last reported package stale. This check cannot guarantee detection
+  of every app switch, especially on OEM Android versions. App names may fall
+  back to package IDs when Android does not expose a label. See [Android's
+  AccessibilityEvent reference](https://developer.android.com/reference/android/view/accessibility/AccessibilityEvent).
+- The service declares `canRetrieveWindowContent` so workflow modules can read
+  the visible labels of an approved app (see `src/workflows/README.md`). A read
+  happens only on request, only while an overlay session is active and unpaused,
+  only for the approved foreground app, and only if its package is on a native
+  allow-list. It returns a short, cleaned subset of fields (text, content
+  description, resource id, bounds, class, and click/scroll flags), omits password
+  fields, and hides the text of editable fields. There is no keystroke
+  capture, text entry or screenshot. Node references are discarded on any app
+  switch, pause or stop, and a node is only clicked or scrolled if it is unchanged
+  since it was read.
+- Cross-app controls are generic Scroll/Back/Pause/Stop controls, plus up to
+  four choices that a workflow module can offer. The native layer has no
   model-driven actions for other apps. This build does not capture another
-  app's screen or send it to a provider. After the user starts eye tracking,
+  app's screen and does not send accessibility text to a provider on its own. After the user starts eye tracking,
   Android also attempts a camera foreground service while the overlay session
   is active. The shared WebView gaze loop can then highlight and select a
   control with two deliberate holds and releases of either eye; native
