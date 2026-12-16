@@ -1,13 +1,13 @@
 import { useState } from "react";
-import { MODELS } from "../lib/legacy-provider.js";
+import { MODELS, PROVIDERS } from "../lib/llm.js";
 import { Icon, Switch } from "./ui.jsx";
 
 export function Settings({ s, update, onClose, onReplay }) {
   const [d, setD] = useState(s);
   const set = (k) => (e) => setD({ ...d, [k]: e.target.type === "number" ? Number(e.target.value) : e.target.value });
-  const FIELDS = ["hKey", "mistralKey", "agentModel", "suggestModel", "maxSteps", "voice", "sttLang", "confirmVoice", "muted", "profile"];
+  const FIELDS = ["provider", "hKey", "modalUrl", "modalKey", "modalModel", "mistralKey", "agentModel", "suggestModel", "maxSteps", "voice", "sttLang", "confirmVoice", "muted", "profile"];
   const save = async () => {
-    const patch = Object.fromEntries(FIELDS.map((k) => [k, typeof d[k] === "string" && k.endsWith("Key") ? d[k].trim() : d[k]]));
+    const patch = Object.fromEntries(FIELDS.map((k) => [k, typeof d[k] === "string" && k.endsWith("Key") || k === "modalUrl" || k === "modalModel" ? d[k].trim() : d[k]]));
     await update(patch);
     onClose();
   };
@@ -19,12 +19,23 @@ export function Settings({ s, update, onClose, onReplay }) {
           <button className="icon-btn" onClick={onClose} aria-label="Close"><Icon name="close" /></button>
         </div>
 
-        <label className="field-label" htmlFor="s-h">legacy provider API key</label>
-        <input id="s-h" className="input" type="password" autoComplete="off" value={d.hKey} onChange={set("hKey")} placeholder="example.invalid → API keys" />
-        <label className="field-label" htmlFor="s-am">Agent model (runs the actions)</label>
-        <select id="s-am" className="select" value={d.agentModel} onChange={set("agentModel")}>{MODELS.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}</select>
-        <label className="field-label" htmlFor="s-sm">Suggestion model (proposes the 4 / 9 actions)</label>
-        <select id="s-sm" className="select" value={d.suggestModel} onChange={set("suggestModel")}>{MODELS.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}</select>
+        <label className="field-label" htmlFor="s-prov">Model provider</label>
+        <select id="s-prov" className="select" value={d.provider} onChange={set("provider")}>{PROVIDERS.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}</select>
+        {d.provider === "modal" ? (<>
+          <label className="field-label" htmlFor="s-mu">Modal endpoint URL</label>
+          <input id="s-mu" className="input" type="url" autoComplete="off" value={d.modalUrl} onChange={set("modalUrl")} placeholder="https://your-workspace--glance-llm-serve.modal.run" />
+          <label className="field-label" htmlFor="s-mm">Model name (runs the actions and proposes them)</label>
+          <input id="s-mm" className="input" autoComplete="off" value={d.modalModel} onChange={set("modalModel")} placeholder="Qwen/Qwen2.5-VL-7B-Instruct" />
+          <label className="field-label" htmlFor="s-mk">Modal bearer token (optional)</label>
+          <input id="s-mk" className="input" type="password" autoComplete="off" value={d.modalKey} onChange={set("modalKey")} placeholder="only if your endpoint requires one" />
+        </>) : (<>
+          <label className="field-label" htmlFor="s-h">legacy provider API key</label>
+          <input id="s-h" className="input" type="password" autoComplete="off" value={d.hKey} onChange={set("hKey")} placeholder="example.invalid → API keys" />
+          <label className="field-label" htmlFor="s-am">Agent model (runs the actions)</label>
+          <select id="s-am" className="select" value={d.agentModel} onChange={set("agentModel")}>{MODELS.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}</select>
+          <label className="field-label" htmlFor="s-sm">Suggestion model (proposes the 4 / 9 actions)</label>
+          <select id="s-sm" className="select" value={d.suggestModel} onChange={set("suggestModel")}>{MODELS.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}</select>
+        </>)}
         <label className="field-label" htmlFor="s-ms">Max agent steps</label>
         <input id="s-ms" className="input" type="number" min="3" max="60" value={d.maxSteps} onChange={set("maxSteps")} />
 
@@ -39,7 +50,7 @@ export function Settings({ s, update, onClose, onReplay }) {
 
         <label className="field-label" htmlFor="s-p">About me (used to fill forms and write messages)</label>
         <textarea id="s-p" className="textarea" value={d.profile} onChange={set("profile")} placeholder={"Name: Alex Doe\nEmail: alex@example.com\nRole: Developer, London\nGitHub: alexdoe"} />
-        <p className="muted">Shared with the legacy provider agent only while it runs a task. Never put passwords here.</p>
+        <p className="muted">Shared with the model provider only while it runs a task. Never put passwords here.</p>
 
         <div className="row" style={{ justifyContent: "space-between", marginTop: 14 }}>
           <button className="btn small" onClick={onReplay}>Replay onboarding</button>

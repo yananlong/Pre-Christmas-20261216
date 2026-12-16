@@ -1,7 +1,7 @@
 // Suggests the 4 or 9 actions for the gaze grid. Agent looks at a screenshot plus a short text
 // summary of the page and proposes multi-step tasks the agent can carry out there. The curated
 // presets below are shown to the model as ideas, and used as-is when there is no key or the call fails.
-import { chat } from "./legacy-provider.js";
+import { chat, providerFor, hasProvider } from "./llm.js";
 import { SCHEMA, buildSuggestPrompt, parseSuggestions } from "./suggestPrompt.js";
 import { shrink } from "./cdp.js";
 import { toPage, withOverlayHidden } from "./page.js";
@@ -206,7 +206,7 @@ async function settled(tabId, signal, maxMs = 8000) {
 export async function suggestActions({ tab, n, settings, signal }) {
   const presets = presetsFor(tab.url, n);
   if (gameOf(tab.url)) return { actions: presets, source: "presets" }; // games: fixed controls, no Agent
-  if (!settings.hKey) return { actions: presets, source: "presets" };
+  if (!hasProvider(settings)) return { actions: presets, source: "presets" };
   try {
     const live = (await settled(tab.id, signal)) || tab;
     const info = (await toPage("describe", {}, tab.id)) || { title: live.title, url: live.url };
@@ -214,8 +214,7 @@ export async function suggestActions({ tab, n, settings, signal }) {
     const shot = await shrink(raw, 1280);
     const site = siteOf(live.url);
     const prompt = buildSuggestPrompt({ info, n: n + 3, ideas: site ? site.actions : [], profile: settings.profile });
-    const choice = await chat(settings.hKey, {
-      model: settings.suggestModel,
+    const choice = await chat(providerFor(settings, "suggestModel"), {
       max_tokens: 6000,
       temperature: 0.2,
       chat_template_kwargs: { enable_thinking: false },

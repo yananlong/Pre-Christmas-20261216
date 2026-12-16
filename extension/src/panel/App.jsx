@@ -5,6 +5,7 @@ import { activeTab, ensureOverlay, isScriptable, toPage } from "../lib/page.js";
 import { suggestActions, presetsFor } from "../lib/suggest.js";
 import { pressKeys } from "../lib/game.js";
 import { runAgent } from "../lib/agent.js";
+import { hasProvider, missingProviderMessage } from "../lib/llm.js";
 import { speak, stopSpeaking, record, listen, cue } from "../lib/voice.js";
 import { Field, Icon, Segmented, GridGlyph, DistanceMeter } from "./ui.jsx";
 import { flowFor } from "../lib/flows.js";
@@ -256,7 +257,7 @@ function Main({ s, update }) {
     if (inflight.current === key) return;
     inflight.current = key;
     setActions(presetsFor(t.url, n));
-    setSuggest({ loading: !!sRef.current.hKey, source: "presets", error: null });
+    setSuggest({ loading: hasProvider(sRef.current), source: "presets", error: null });
     try {
       const r = await suggestActions({ tab: t, n, settings: sRef.current });
       cache.current.set(key, r);
@@ -315,7 +316,7 @@ function Main({ s, update }) {
     if (runningRef.current) return;
     const t = await activeTab();
     if (!t || !isScriptable(t.url)) { setToast("Open a website first."); return; }
-    if (!sRef.current.hKey) { setToast("Add your legacy provider key in Settings to run agents."); setShowSettings(true); return; }
+    if (!hasProvider(sRef.current)) { setToast(missingProviderMessage(sRef.current)); setShowSettings(true); return; }
     const ctl = new AbortController(); abortRef.current = ctl;
     runningRef.current = true;
     const hasFlow = !!flowFor(action, t.url);
@@ -380,7 +381,7 @@ function Main({ s, update }) {
     if (modeRef.current === "off" || calibratingRef.current || runningRef.current || confirmRef.current) return;
     const cfg = sRef.current;
     if (!cfg.mistralKey) { setToast("Add a Mistral key in Settings to speak your task."); setShowSettings(true); return; }
-    if (!cfg.hKey) { setToast("Add your legacy provider key in Settings to run agents."); setShowSettings(true); return; }
+    if (!hasProvider(cfg)) { setToast(missingProviderMessage(cfg)); setShowSettings(true); return; }
     const pageMsg = (m) => toPage("voice", m);
     let h;
     try {

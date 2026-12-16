@@ -5,7 +5,11 @@ import { useEffect, useState, useCallback } from "react";
 const LOCAL = Object.values(import.meta.glob("./keys.local.js", { eager: true }))[0]?.default ?? {};
 
 export const DEFAULTS = {
+  provider: LOCAL.provider || "legacy-provider", // "legacy-provider" | "modal"
   hKey: LOCAL.hKey || "",
+  modalUrl: LOCAL.modalUrl || "", // your Modal OpenAI-compatible endpoint (docs/MODAL.md)
+  modalKey: LOCAL.modalKey || "", // optional bearer token if the endpoint is protected
+  modalModel: LOCAL.modalModel || "", // model name the endpoint serves
   mistralKey: LOCAL.mistralKey || "",
   agentModel: "legacy-model-1",
   suggestModel: "legacy-model-1",
@@ -27,7 +31,8 @@ const area = () => globalThis.chrome?.storage?.local;
 const migrate = (s) => {
   const o = s.voice === "gb_jane_neutral" ? { ...s, voice: DEFAULTS.voice } : s;
   // An empty saved key must not hide the built-in one.
-  return { ...o, hKey: o.hKey || DEFAULTS.hKey, mistralKey: o.mistralKey || DEFAULTS.mistralKey };
+  const keep = (k) => o[k] || DEFAULTS[k];
+  return { ...o, hKey: keep("hKey"), mistralKey: keep("mistralKey"), modalUrl: keep("modalUrl"), modalKey: keep("modalKey"), modalModel: keep("modalModel") };
 };
 
 export async function loadSettings() {
