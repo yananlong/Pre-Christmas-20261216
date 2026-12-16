@@ -1,0 +1,33 @@
+{
+  "name": "glance-extension",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Glance: drive the web with your eyes. Side panel with gaze calibration, Voxtral voice and H Company Holo agents.",
+  "scripts": {
+    "assets": "node scripts/fetch-assets.mjs",
+    "icons": "node scripts/make-icons.mjs",
+    "build": "npm run assets && vite build && vite build -c vite.overlay.config.js",
+    "watch": "npm run assets && vite build && (vite build --watch & vite build -c vite.overlay.config.js --watch)",
+    "pack": "npm run build && node scripts/pack.mjs",
+    "test:e2e": "node tests/e2e.mjs",
+    "build:overlay": "vite build -c vite.overlay.config.js",
+    "build:sim": "vite build -c vite.sim.config.js && mkdir -p dist/sim/look && cp sim/index.html sim/page.html sim/wiki.png dist/sim/ && cp sim/look/* dist/sim/look/",
+    "live": "node scripts/live.mjs"
+  },
+  "dependencies": {
+    "@mediapipe/tasks-vision": "^0.10.18",
+    "@tensorflow/tfjs": "^4.22.0",
+    "ml-matrix": "^6.12.1",
+    "preact": "^10.29.8",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "react-gaze-tracker": "file:../packages/react-gaze"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^5.0.0",
+    "crx3": "^2.0.0",
+    "playwright": "^1.50.0",
+    "vite": "^7.0.0"
+  }
+}

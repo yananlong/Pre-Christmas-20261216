@@ -1,0 +1,427 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Glance — Visual direction v1</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inclusive+Sans:ital,wght@0,300..700;1,300..700&display=swap" rel="stylesheet">
+<style>
+  /* ---------- Glance tokens (mockup-scoped) ---------- */
+  .gl {
+    --paper: #F2EFE8;
+    --paper-2: #F8F6F1;
+    --ink: #141414;
+    --ink-2: #3F3C38;          /* secondary text, 9.9:1 on paper */
+    --rule: rgba(20,20,20,.22);
+    --rule-strong: rgba(20,20,20,.55);
+    /* feeling field — every value ≥ 7:1 with --ink (WCAG AAA) */
+    --f-coral:  #F08A5D;  /* unpleasant · high energy  7.5:1 */
+    --f-salmon: #F2A08F;  /*                            9.0:1 */
+    --f-pink:   #EDB0D2;  /* surprise / stress         10.3:1 */
+    --f-yellow: #F5C565;  /* pleasant · high energy    11.5:1 */
+    --f-mint:   #B2DABD;  /* pleasant · low energy     12.0:1 */
+    --f-blue:   #BBD0DC;  /* neutral · low energy      11.6:1 */
+    --f-lilac:  #C3C6E4;  /* unpleasant · low energy   11.0:1 */
+    font-family: "Inclusive Sans", system-ui, sans-serif;
+    color: var(--ink);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  body { margin: 0; background: #17181B; }
+  .board {
+    background: linear-gradient(180deg, #121316 0%, #23242A 100%);
+    padding: 56px 32px 64px;
+  }
+  .board-head {
+    max-width: 1200px; margin: 0 auto 28px;
+    display: flex; justify-content: space-between; align-items: end; gap: 24px;
+    color: #F2EFE8; font-family: "Inclusive Sans", system-ui, sans-serif;
+  }
+  .board-head h1 { font-weight: 500; font-size: 40px; letter-spacing: -0.03em; margin: 0; line-height: 1; }
+  .board-head p { margin: 0; color: #B9B5AE; font-size: 15px; max-width: 420px; line-height: 1.45; }
+  .caption {
+    text-align: center; margin: 18px auto 56px; font-family: "Inclusive Sans", system-ui, sans-serif;
+  }
+  .caption b { display: block; color: #F2EFE8; font-weight: 500; font-size: 19px; }
+  .caption span { color: #8E8A84; font-size: 17px; }
+
+  .frame {
+    container-type: inline-size;
+    max-width: 1200px; margin: 0 auto;
+    border-radius: 10px; overflow: hidden;
+    box-shadow: 0 30px 80px rgba(0,0,0,.45);
+  }
+  .screen {
+    --u: calc(100cqw / 1440);
+    position: relative; width: 100cqw; aspect-ratio: 1440 / 900;
+    background: var(--paper);
+    overflow: hidden;
+  }
+  /* paper grain */
+  .grain::after {
+    content: ""; position: absolute; inset: 0; pointer-events: none; z-index: 50;
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='220' height='220'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 .55 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+    opacity: .16; mix-blend-mode: multiply;
+  }
+
+  /* ---------- shared components ---------- */
+  .topbar {
+    position: absolute; left: 0; right: 0; top: 0; height: calc(96 * var(--u));
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 0 calc(40 * var(--u));
+    border-bottom: 1px solid var(--rule);
+  }
+  .brand { display: flex; align-items: center; gap: calc(12 * var(--u)); font-size: calc(28 * var(--u)); font-weight: 600; letter-spacing: -0.03em; }
+  .eye { width: calc(30 * var(--u)); height: calc(30 * var(--u)); border: calc(2 * var(--u)) solid var(--ink); border-radius: 50%; display: grid; place-items: center; }
+  .eye::after { content: ""; width: 38%; height: 38%; background: var(--ink); border-radius: 50%; }
+
+  .pill {
+    position: relative; display: inline-flex; align-items: center; gap: calc(8 * var(--u));
+    height: calc(36 * var(--u)); padding: 0 calc(18 * var(--u));
+    border: 1px solid var(--ink); border-radius: 999px;
+    font-size: calc(14 * var(--u)); font-weight: 500; letter-spacing: .07em; text-transform: uppercase;
+    background: var(--paper); white-space: nowrap;
+  }
+  .pill::after { content: ""; position: absolute; inset: calc(3 * var(--u)); border: 1px dotted var(--ink); border-radius: 999px; opacity: .6; }
+  .pill.solid { background: var(--ink); color: var(--paper); }
+  .pill.solid::after { border-color: var(--paper); opacity: .45; }
+  .dot-icon { width: calc(36 * var(--u)); height: calc(36 * var(--u)); border-radius: 50%; background: var(--ink); display: inline-grid; place-items: center; }
+  .dot-icon i { width: calc(14 * var(--u)); height: calc(14 * var(--u)); border: calc(2 * var(--u)) solid var(--paper); border-radius: 50%; display: grid; place-items: center; }
+  .dot-icon i::after { content: ""; width: calc(4 * var(--u)); height: calc(4 * var(--u)); background: var(--paper); border-radius: 50%; }
+  .live { width: calc(9 * var(--u)); height: calc(9 * var(--u)); border-radius: 50%; background: #3DDC97; box-shadow: 0 0 0 calc(3 * var(--u)) rgba(61,220,151,.25); }
+
+  .step { display: flex; align-items: center; gap: calc(16 * var(--u)); font-size: calc(18 * var(--u)); }
+  .step .label { font-weight: 500; }
+  .mode { display: flex; align-items: center; gap: calc(6 * var(--u)); }
+  .mode small { font-size: calc(14 * var(--u)); color: var(--ink-2); margin-right: calc(10 * var(--u)); }
+
+  /* gaze: soft light + dotted orbit + dwell arc */
+  .gaze { position: absolute; width: calc(150 * var(--u)); height: calc(150 * var(--u)); transform: translate(-50%, -50%); pointer-events: none; z-index: 20; }
+  .gaze::before {
+    content: ""; position: absolute; inset: calc(-80 * var(--u));
+    background: radial-gradient(closest-side, rgba(255,255,255,.95), rgba(255,255,255,.55) 45%, rgba(255,255,255,0) 100%);
+    filter: blur(calc(6 * var(--u)));
+  }
+  .gaze svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+  .gaze .orbit { fill: none; stroke: var(--ink); stroke-width: 1.2; stroke-dasharray: 1.5 5; }
+  .gaze .arc { fill: none; stroke: var(--ink); stroke-width: 5; stroke-linecap: round; stroke-dasharray: 377; stroke-dashoffset: 132; transform: rotate(-90deg); transform-origin: 75px 75px; animation: dwell 3.2s cubic-bezier(.4,0,.2,1) infinite; }
+  .gaze .cross { stroke: var(--ink); stroke-width: 1.2; }
+  @keyframes dwell { 0% { stroke-dashoffset: 377; } 47% { stroke-dashoffset: 0; } 60% { stroke-dashoffset: 0; opacity: 1; } 75% { opacity: 0; stroke-dashoffset: 0; } 76% { stroke-dashoffset: 377; } 100% { opacity: 1; stroke-dashoffset: 377; } }
+
+  /* ---------- Screen 1: Feeling Map ---------- */
+  .map {
+    position: absolute; left: calc(40 * var(--u)); top: calc(124 * var(--u));
+    width: calc(1360 * var(--u)); height: calc(640 * var(--u));
+    border-radius: calc(28 * var(--u)); overflow: hidden;
+    outline: 1px solid var(--rule-strong); outline-offset: -1px;
+  }
+  .field {
+    position: absolute; inset: -8%;
+    background:
+      radial-gradient(38% 52% at 7% 9%,  var(--f-coral) 0%, transparent 72%),
+      radial-gradient(34% 46% at 13% 44%, #F29A72 0%, transparent 70%),
+      radial-gradient(34% 48% at 31% 17%, var(--f-salmon) 0%, transparent 70%),
+      radial-gradient(30% 44% at 51% 21%, var(--f-pink) 0%, transparent 72%),
+      radial-gradient(40% 52% at 95% 7%,  var(--f-yellow) 0%, transparent 72%),
+      radial-gradient(34% 48% at 76% 40%, #F4D58F 0%, transparent 72%),
+      radial-gradient(42% 58% at 5% 95%,  var(--f-lilac) 0%, transparent 74%),
+      radial-gradient(40% 54% at 40% 92%, var(--f-blue) 0%, transparent 74%),
+      radial-gradient(44% 58% at 93% 94%, var(--f-mint) 0%, transparent 74%),
+      #E8DCD3;
+    filter: blur(calc(34 * var(--u)));
+    animation: drift 22s ease-in-out infinite alternate;
+  }
+  @keyframes drift { from { transform: translate3d(-1%, -1%, 0) scale(1.02); } to { transform: translate3d(1%, 1%, 0) scale(1.04); } }
+  .map .gaze { z-index: 1; }   /* gaze sits UNDER the words so text is never obscured */
+  .cells { position: absolute; inset: 0; z-index: 2; display: grid; grid-template-columns: repeat(6, 1fr); grid-template-rows: repeat(4, 1fr); }
+  .cell { position: relative; border-right: 1px solid var(--rule); border-bottom: 1px solid var(--rule); padding: calc(20 * var(--u)) calc(24 * var(--u)); display: flex; flex-direction: column; justify-content: center; }
+  .cell:nth-child(6n) { border-right: 0; }
+  .cell:nth-child(n+19) { border-bottom: 0; }
+  .cell .n { display: none; }
+  .cell.on .n { display: block; position: absolute; bottom: calc(16 * var(--u)); right: calc(18 * var(--u)); font-size: calc(14 * var(--u)); font-weight: 500; letter-spacing: .08em; text-transform: uppercase; }
+  .cell .w { font-size: calc(27 * var(--u)); font-weight: 400; letter-spacing: -0.015em; line-height: 1; }
+  .cell.on { background: rgba(255,255,255,.32); box-shadow: inset 0 0 0 calc(3 * var(--u)) var(--ink); }
+  .cell.on .w { font-size: calc(46 * var(--u)); font-weight: 500; letter-spacing: -0.03em; }
+  .cell.on .n { color: var(--ink); }
+  .axis { position: absolute; z-index: 30; }
+  .axis.top { top: calc(106 * var(--u)); left: 50%; transform: translateX(-50%); }
+  .axis.bottom { top: calc(746 * var(--u)); left: 50%; transform: translateX(-50%); }
+  .axis.left { left: calc(22 * var(--u)); top: calc(444 * var(--u)); transform: translate(-50%, -50%) rotate(-90deg); }
+  .axis.right { left: calc(1418 * var(--u)); top: calc(444 * var(--u)); transform: translate(-50%, -50%) rotate(90deg); }
+
+  .readout {
+    position: absolute; left: calc(40 * var(--u)); right: calc(40 * var(--u)); top: calc(790 * var(--u)); height: calc(82 * var(--u));
+    display: grid; grid-template-columns: 1fr calc(380 * var(--u)) calc(360 * var(--u)); gap: calc(40 * var(--u)); align-items: end;
+  }
+  .readout .looking { display: flex; align-items: end; gap: calc(20 * var(--u)); }
+  .readout .big { font-size: calc(76 * var(--u)); font-weight: 500; letter-spacing: -0.045em; line-height: .82; }
+  .readout .big sup { font-size: calc(22 * var(--u)); letter-spacing: 0; font-weight: 400; vertical-align: top; margin-left: calc(6 * var(--u)); position: relative; top: calc(-4 * var(--u)); }
+  .hold { font-size: calc(16 * var(--u)); }
+  .hold .row { display: flex; justify-content: space-between; margin-bottom: calc(10 * var(--u)); }
+  .hold .row b { font-weight: 500; }
+  .bar { height: calc(8 * var(--u)); border-radius: 99px; background: rgba(20,20,20,.12); overflow: hidden; }
+  .bar i { display: block; height: 100%; width: 65%; background: var(--ink); border-radius: 99px; animation: bar 3.2s cubic-bezier(.4,0,.2,1) infinite; }
+  @keyframes bar { 0% { width: 0; } 47% { width: 100%; } 75% { width: 100%; opacity: 1; } 76% { width: 0; opacity: 0; } 100% { width: 0; opacity: 1; } }
+  .hint { font-size: calc(16 * var(--u)); line-height: 1.4; color: var(--ink-2); border-left: 1px solid var(--rule); padding-left: calc(20 * var(--u)); }
+  .hint b { color: var(--ink); font-weight: 500; }
+
+  /* ---------- Screen 2: About ---------- */
+  .back {
+    display: flex; align-items: center; gap: calc(14 * var(--u));
+    height: calc(64 * var(--u)); padding: 0 calc(28 * var(--u)) 0 calc(20 * var(--u));
+    border: calc(1.5 * var(--u)) solid var(--ink); border-radius: 999px;
+    font-size: calc(20 * var(--u)); font-weight: 500;
+  }
+  .back svg { width: calc(22 * var(--u)); height: calc(22 * var(--u)); }
+  .about-head { position: absolute; left: calc(40 * var(--u)); right: calc(40 * var(--u)); top: calc(136 * var(--u)); display: grid; grid-template-columns: 1fr calc(400 * var(--u)); gap: calc(40 * var(--u)); align-items: end; padding-bottom: calc(34 * var(--u)); border-bottom: 1px solid var(--rule); }
+  .chosen { display: flex; align-items: center; gap: calc(16 * var(--u)); margin-bottom: calc(26 * var(--u)); }
+  .chip { position: relative; font-size: calc(30 * var(--u)); font-weight: 500; letter-spacing: -0.02em; padding: 0 calc(10 * var(--u)); isolation: isolate; }
+  .chip::before { content: ""; position: absolute; inset: calc(-26 * var(--u)) calc(-50 * var(--u)); background: radial-gradient(closest-side, var(--f-coral), rgba(240,138,93,0)); filter: blur(calc(10 * var(--u))); z-index: -1; }
+  .about-head h2 { margin: 0; font-size: calc(96 * var(--u)); font-weight: 500; letter-spacing: -0.05em; line-height: .9; }
+  .about-head p { margin: 0; font-size: calc(18 * var(--u)); line-height: 1.45; color: var(--ink-2); }
+  .about-head p b { color: var(--ink); font-weight: 500; }
+  .cards { position: absolute; left: calc(40 * var(--u)); right: calc(40 * var(--u)); top: calc(438 * var(--u)); height: calc(318 * var(--u)); display: grid; grid-template-columns: repeat(3, 1fr); gap: calc(24 * var(--u)); }
+  .card { position: relative; background: var(--paper-2); border: 1px solid var(--rule-strong); border-radius: calc(24 * var(--u)); padding: calc(26 * var(--u)) calc(28 * var(--u)); display: flex; flex-direction: column; overflow: hidden; }
+  .card::before { content: ""; position: absolute; inset: calc(8 * var(--u)); border: 1px dashed var(--rule); border-radius: calc(18 * var(--u)); pointer-events: none; }
+  .card .top { display: flex; justify-content: space-between; align-items: center; }
+  .card .idx { font-size: calc(14 * var(--u)); letter-spacing: .08em; color: var(--ink-2); }
+  .card h3 { margin: auto 0 0; font-size: calc(46 * var(--u)); font-weight: 500; letter-spacing: -0.035em; line-height: 1; }
+  .card .fact { margin-top: calc(16 * var(--u)); padding-top: calc(14 * var(--u)); border-top: 1px solid var(--rule); font-size: calc(18 * var(--u)); color: var(--ink-2); display: flex; justify-content: space-between; gap: calc(12 * var(--u)); }
+  .card .fact b { color: var(--ink); font-weight: 500; }
+  .card .stat { position: absolute; right: calc(28 * var(--u)); top: calc(84 * var(--u)); display: flex; align-items: flex-start; gap: calc(12 * var(--u)); font-size: calc(108 * var(--u)); font-weight: 500; letter-spacing: -0.06em; line-height: .8; }
+  .card .stat span { font-size: calc(18 * var(--u)); letter-spacing: 0; font-weight: 400; line-height: 1.15; padding-top: calc(4 * var(--u)); }
+  .card.on { border: calc(3 * var(--u)) solid var(--ink); background: #FFFDF8; }
+  .card.on .dwell { position: absolute; left: 0; bottom: 0; height: calc(8 * var(--u)); background: var(--ink); width: 40%; animation: bar 3.2s cubic-bezier(.4,0,.2,1) infinite; }
+  .card-glow { position: absolute; z-index: 1; width: calc(420 * var(--u)); height: calc(300 * var(--u)); left: calc(110 * var(--u)); top: calc(470 * var(--u)); background: radial-gradient(closest-side, rgba(240,138,93,.38), rgba(240,138,93,0)); filter: blur(calc(20 * var(--u))); pointer-events: none; }
+  .about-foot { position: absolute; left: calc(40 * var(--u)); right: calc(40 * var(--u)); top: calc(786 * var(--u)); height: calc(84 * var(--u)); display: flex; justify-content: space-between; align-items: center; }
+  .steps { display: flex; gap: calc(28 * var(--u)); font-size: calc(16 * var(--u)); }
+  .steps span { display: flex; align-items: center; gap: calc(10 * var(--u)); color: var(--ink-2); }
+  .steps span::before { content: ""; width: calc(12 * var(--u)); height: calc(12 * var(--u)); border-radius: 50%; border: calc(1.5 * var(--u)) solid var(--ink); }
+  .steps span.done::before { background: var(--ink); }
+  .steps span.now { color: var(--ink); font-weight: 500; }
+  .steps span.now::before { background: var(--f-coral); }
+  .agent { display: flex; align-items: center; gap: calc(18 * var(--u)); border: 1px solid var(--rule-strong); border-radius: calc(18 * var(--u)); padding: calc(12 * var(--u)) calc(20 * var(--u)) calc(12 * var(--u)) calc(12 * var(--u)); background: var(--paper-2); }
+  .thumb { width: calc(96 * var(--u)); height: calc(60 * var(--u)); border-radius: calc(8 * var(--u)); background: #fff; border: 1px solid var(--rule); padding: calc(7 * var(--u)); display: grid; gap: calc(4 * var(--u)); align-content: start; }
+  .thumb i { display: block; height: calc(5 * var(--u)); background: rgba(20,20,20,.14); border-radius: 2px; }
+  .thumb i:nth-child(1) { width: 60%; background: rgba(20,20,20,.4); }
+  .thumb i:nth-child(4) { height: calc(14 * var(--u)); }
+  .agent .txt { font-size: calc(16 * var(--u)); line-height: 1.35; }
+  .agent .txt b { display: flex; align-items: center; gap: calc(8 * var(--u)); font-weight: 500; font-size: calc(14 * var(--u)); letter-spacing: .07em; text-transform: uppercase; }
+
+  /* ---------- System sheet ---------- */
+  .sheet { --u: calc(100cqw / 1440); background: var(--paper); position: relative; padding: calc(56 * var(--u)) calc(56 * var(--u)) calc(64 * var(--u)); display: grid; grid-template-columns: 1.15fr 1fr 1fr; gap: calc(56 * var(--u)); }
+  .sheet h4 { margin: 0 0 calc(22 * var(--u)); padding-bottom: calc(14 * var(--u)); border-bottom: 1px solid var(--rule-strong); display: flex; justify-content: space-between; align-items: center; font-size: calc(20 * var(--u)); font-weight: 500; }
+  .spec { display: grid; grid-template-columns: calc(70 * var(--u)) 1fr; align-items: baseline; gap: calc(14 * var(--u)) calc(16 * var(--u)); }
+  .spec small { font-size: calc(14 * var(--u)); color: var(--ink-2); font-variant-numeric: tabular-nums; }
+  .t88 { font-size: calc(88 * var(--u)); font-weight: 500; letter-spacing: -0.05em; line-height: .9; }
+  .t46 { font-size: calc(46 * var(--u)); font-weight: 500; letter-spacing: -0.035em; line-height: 1; }
+  .t27 { font-size: calc(27 * var(--u)); letter-spacing: -0.015em; }
+  .t18 { font-size: calc(18 * var(--u)); line-height: 1.45; color: var(--ink-2); }
+  .t14 { font-size: calc(14 * var(--u)); letter-spacing: .07em; text-transform: uppercase; font-weight: 500; }
+  .swatches { display: grid; grid-template-columns: 1fr 1fr; gap: calc(12 * var(--u)); }
+  .sw { border-radius: calc(16 * var(--u)); padding: calc(14 * var(--u)) calc(16 * var(--u)); min-height: calc(92 * var(--u)); display: flex; flex-direction: column; justify-content: space-between; border: 1px solid var(--rule); }
+  .sw b { font-size: calc(18 * var(--u)); font-weight: 500; }
+  .sw span { font-size: calc(14 * var(--u)); display: flex; flex-direction: column-reverse; gap: calc(2 * var(--u)); font-variant-numeric: tabular-nums; }
+  .sw span em { font-weight: 500; }
+  .rules { list-style: none; margin: 0; padding: 0; font-size: calc(17 * var(--u)); line-height: 1.4; }
+  .rules li { display: grid; grid-template-columns: calc(44 * var(--u)) 1fr; padding: calc(12 * var(--u)) 0; border-bottom: 1px solid var(--rule); }
+  .rules li span { font-size: calc(14 * var(--u)); color: var(--ink-2); padding-top: calc(3 * var(--u)); font-variant-numeric: tabular-nums; }
+  .states { display: flex; gap: calc(18 * var(--u)); margin-top: calc(26 * var(--u)); }
+  .state { flex: 1; text-align: center; font-size: calc(14 * var(--u)); color: var(--ink-2); }
+  .state svg { width: 100%; height: auto; display: block; margin-bottom: calc(8 * var(--u)); }
+
+  @media (prefers-reduced-motion: reduce) {
+    .field, .gaze .arc, .bar i, .card.on .dwell { animation: none !important; }
+  }
+</style>
+</head>
+<body>
+<div class="board gl">
+
+  <header class="board-head">
+    <h1>Glance — visual direction</h1>
+    <p>Paper and ink by default. Colour appears in one place only: the feeling. Inclusive Sans throughout. All text is at least 7:1 contrast (WCAG AAA).</p>
+  </header>
+
+  <!-- ===================== SCREEN 1 — FEELING MAP ===================== -->
+  <div class="frame">
+    <div class="screen grain" role="img" aria-label="Glance Feeling Map screen mockup">
+
+      <div class="topbar">
+        <div class="brand"><span class="eye"></span>glance</div>
+        <div class="step"><span class="pill">Step 1 of 4</span><span class="label">How does it make you feel?</span></div>
+        <div class="mode"><small>Press M for mouse</small><span class="pill solid">Eyes</span><span class="dot-icon"><i></i></span></div>
+      </div>
+
+      <div class="map">
+        <div class="field"></div>
+        <div class="cells">
+          <div class="cell"><span class="n">01</span><span class="w">Furious</span></div>
+          <div class="cell"><span class="n">02</span><span class="w">Angry</span></div>
+          <div class="cell"><span class="n">03</span><span class="w">Stressed</span></div>
+          <div class="cell"><span class="n">04</span><span class="w">Surprised</span></div>
+          <div class="cell"><span class="n">05</span><span class="w">Excited</span></div>
+          <div class="cell"><span class="n">06</span><span class="w">Delighted</span></div>
+
+          <div class="cell on"><span class="n">Holding…</span><span class="w">Frustrated</span></div>
+          <div class="cell"><span class="n">08</span><span class="w">Annoyed</span></div>
+          <div class="cell"><span class="n">09</span><span class="w">Worried</span></div>
+          <div class="cell"><span class="n">10</span><span class="w">Hopeful</span></div>
+          <div class="cell"><span class="n">11</span><span class="w">Happy</span></div>
+          <div class="cell"><span class="n">12</span><span class="w">Proud</span></div>
+
+          <div class="cell"><span class="n">13</span><span class="w">Disappointed</span></div>
+          <div class="cell"><span class="n">14</span><span class="w">Upset</span></div>
+          <div class="cell"><span class="n">15</span><span class="w">Uneasy</span></div>
+          <div class="cell"><span class="n">16</span><span class="w">Unsure</span></div>
+          <div class="cell"><span class="n">17</span><span class="w">Content</span></div>
+          <div class="cell"><span class="n">18</span><span class="w">Grateful</span></div>
+
+          <div class="cell"><span class="n">19</span><span class="w">Hopeless</span></div>
+          <div class="cell"><span class="n">20</span><span class="w">Sad</span></div>
+          <div class="cell"><span class="n">21</span><span class="w">Tired</span></div>
+          <div class="cell"><span class="n">22</span><span class="w">Calm</span></div>
+          <div class="cell"><span class="n">23</span><span class="w">Relaxed</span></div>
+          <div class="cell"><span class="n">24</span><span class="w">Relieved</span></div>
+        </div>
+        <div class="gaze" style="left: calc(150 * var(--u)); top: calc(222 * var(--u));">
+          <svg viewBox="0 0 150 150" aria-hidden="true">
+            <circle class="orbit" cx="75" cy="75" r="60"/>
+            <circle class="arc" cx="75" cy="75" r="60"/>
+            <line class="cross" x1="75" y1="66" x2="75" y2="84"/><line class="cross" x1="66" y1="75" x2="84" y2="75"/>
+          </svg>
+        </div>
+      </div>
+
+      <span class="pill axis top">↑ More energy</span>
+      <span class="pill axis bottom">↓ Less energy</span>
+      <span class="pill axis left">← Unpleasant</span>
+      <span class="pill axis right">Pleasant →</span>
+
+      <div class="readout">
+        <div class="looking">
+          <span class="pill">You're looking at</span>
+          <span class="big">Frustrated</span>
+        </div>
+        <div class="hold">
+          <div class="row"><b>Hold your gaze to choose</b><span>1.5 s</span></div>
+          <div class="bar"><i></i></div>
+        </div>
+        <div class="hint"><b>Look around freely.</b> Nothing is chosen until the ring closes. The word you choose is the word Glance uses.</div>
+      </div>
+    </div>
+  </div>
+  <div class="caption"><b>(Screen) No. 01 — Feeling Map</b><span>Glance · 1440 × 900 · gaze resting on “Frustrated”</span></div>
+
+  <!-- ===================== SCREEN 2 — ABOUT ===================== -->
+  <div class="frame">
+    <div class="screen grain" role="img" aria-label="Glance About screen mockup">
+
+      <div class="topbar">
+        <div class="back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 5l-7 7 7 7"/></svg>Back</div>
+        <div class="step"><span class="pill">Step 2 of 4</span><span class="label">What it's about</span></div>
+        <div class="mode"><small>Press M for mouse</small><span class="pill solid">Eyes</span><span class="dot-icon"><i></i></span></div>
+      </div>
+
+      <div class="about-head">
+        <div>
+          <div class="chosen"><span class="pill">Your feeling</span><span class="chip">Frustrated</span></div>
+          <h2>What is it about?</h2>
+        </div>
+        <p><span class="pill" style="margin-bottom: calc(14 * var(--u));">From the page</span><br>These options come from your <b>Kestrel Home order page</b>. Glance never adds details you didn't choose.</p>
+      </div>
+
+      <div class="card-glow"></div>
+      <div class="cards">
+        <div class="card on">
+          <div class="top"><span class="pill">Option A</span><span class="idx">01</span></div>
+          <div class="stat">7<span>days<br>late</span></div>
+          <h3>Late delivery</h3>
+          <div class="fact"><span>Expected <b>18 Nov</b></span><span>Arrived <b>25 Nov</b></span></div>
+          <div class="dwell"></div>
+        </div>
+        <div class="card">
+          <div class="top"><span class="pill">Option B</span><span class="idx">02</span></div>
+          <h3>Damaged item</h3>
+          <div class="fact"><span>Sage ceramic table lamp</span><span><b>KH-48213</b></span></div>
+        </div>
+        <div class="card">
+          <div class="top"><span class="pill">Option C</span><span class="idx">03</span></div>
+          <h3>Late and damaged</h3>
+          <div class="fact"><span>Both of the above</span><span><b>A + B</b></span></div>
+        </div>
+      </div>
+
+      <div class="about-foot">
+        <div class="steps"><span class="done">Feeling</span><span class="now">About</span><span>How much</span><span>Tone</span></div>
+        <div class="agent">
+          <div class="thumb"><i></i><i></i><i></i><i></i></div>
+          <div class="txt"><b><span class="live"></span>Agent · waiting for you</b>On Kestrel Home’s complaint form. Nothing has been sent.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="caption"><b>(Screen) No. 02 — What it's about</b><span>Options drawn from the page · the chosen feeling carries its colour</span></div>
+
+  <!-- ===================== SYSTEM SHEET ===================== -->
+  <div class="frame">
+    <div class="sheet grain">
+      <section>
+        <h4>Type <span class="pill">Inclusive Sans</span></h4>
+        <div class="spec">
+          <small>96 / 500</small><div class="t88">Frustrated</div>
+          <small>46 / 500</small><div class="t46">Late delivery</div>
+          <small>27 / 400</small><div class="t27">Disappointed · Hopeful · Calm</div>
+          <small>18 / 400</small><div class="t18">Glance never adds details you didn't choose. Nothing is sent until you confirm.</div>
+          <small>14 / 500</small><div class="t14">Step 2 of 4 · From the page</div>
+        </div>
+        <div class="states">
+          <div class="state">
+            <svg viewBox="0 0 150 150"><circle cx="75" cy="75" r="60" fill="none" stroke="#141414" stroke-width="1.2" stroke-dasharray="1.5 5"/><line x1="75" y1="66" x2="75" y2="84" stroke="#141414" stroke-width="1.2"/><line x1="66" y1="75" x2="84" y2="75" stroke="#141414" stroke-width="1.2"/></svg>
+            Looking
+          </div>
+          <div class="state">
+            <svg viewBox="0 0 150 150"><circle cx="75" cy="75" r="60" fill="none" stroke="#141414" stroke-width="1.2" stroke-dasharray="1.5 5"/><circle cx="75" cy="75" r="60" fill="none" stroke="#141414" stroke-width="5" stroke-linecap="round" stroke-dasharray="377" stroke-dashoffset="170" transform="rotate(-90 75 75)"/><line x1="75" y1="66" x2="75" y2="84" stroke="#141414" stroke-width="1.2"/><line x1="66" y1="75" x2="84" y2="75" stroke="#141414" stroke-width="1.2"/></svg>
+            Holding
+          </div>
+          <div class="state">
+            <svg viewBox="0 0 150 150"><circle cx="75" cy="75" r="60" fill="#141414"/><path d="M52 76l15 15 31-33" fill="none" stroke="#F2EFE8" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            Chosen
+          </div>
+        </div>
+      </section>
+
+      <section>
+        <h4>Colour <span class="pill">Only for feelings</span></h4>
+        <div class="swatches">
+          <div class="sw" style="background:#F08A5D"><b>Coral</b><span>Unpleasant · high<em style="font-style:normal">7.5:1</em></span></div>
+          <div class="sw" style="background:#F5C565"><b>Yellow</b><span>Pleasant · high<em style="font-style:normal">11.5:1</em></span></div>
+          <div class="sw" style="background:#EDB0D2"><b>Pink</b><span>Surprise · stress<em style="font-style:normal">10.3:1</em></span></div>
+          <div class="sw" style="background:#BBD0DC"><b>Blue</b><span>Neutral · low<em style="font-style:normal">11.6:1</em></span></div>
+          <div class="sw" style="background:#C3C6E4"><b>Lilac</b><span>Unpleasant · low<em style="font-style:normal">11.0:1</em></span></div>
+          <div class="sw" style="background:#B2DABD"><b>Mint</b><span>Pleasant · low<em style="font-style:normal">12.0:1</em></span></div>
+          <div class="sw" style="background:#F2EFE8"><b>Paper</b><span>Every surface<em style="font-style:normal">16.0:1</em></span></div>
+          <div class="sw" style="background:#141414;color:#F2EFE8;border-color:#141414"><b>Ink</b><span>Text, rules, focus<em style="font-style:normal">16.0:1</em></span></div>
+        </div>
+      </section>
+
+      <section>
+        <h4>Rules for the eyes <span class="pill">Access</span></h4>
+        <ul class="rules">
+          <li><span>01</span>Targets are at least 200 × 160 px. The Feeling Map cells are 226 × 160.</li>
+          <li><span>02</span>Hold to choose: 1.2 s, or 1.5 s on the map. A 250 ms grace period absorbs jitter.</li>
+          <li><span>03</span>Colour is never the only signal. Every state has a shape: a ring, a border or a tick.</li>
+          <li><span>04</span>Text contrast is at least 7:1 (AAA) and text is at least 14 px. No grey text sits on colour.</li>
+          <li><span>05</span>Gaze shows as a soft light, not a dot, because webcam tracking is only accurate to a region. It always sits under the text, never on top of it.</li>
+          <li><span>06</span><div>Motion is slow and optional. It turns off with <i>reduce motion</i>.</div></li>
+        </ul>
+      </section>
+    </div>
+  </div>
+  <div class="caption"><b>(System) No. 00 — Foundations</b><span>Type · colour · interaction rules</span></div>
+
+</div>
+</body>
+</html>

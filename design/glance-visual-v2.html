@@ -1,0 +1,251 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Glance — Visual direction v2</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inclusive+Sans:ital,wght@0,300..700;1,300..700&display=swap" rel="stylesheet">
+<style>
+  .gl {
+    --paper: #F2EFE8;
+    --paper-2: #F8F6F1;
+    --ink: #141414;
+    --ink-2: #3F3C38;
+    --rule: rgba(20,20,20,.16);
+    --rule-strong: rgba(20,20,20,.5);
+    --f-coral:  #F08A5D;
+    --f-salmon: #F2A08F;
+    --f-pink:   #EDB0D2;
+    --f-yellow: #F5C565;
+    --f-mint:   #B2DABD;
+    --f-blue:   #BBD0DC;
+    --f-lilac:  #C3C6E4;
+    font-family: "Inclusive Sans", system-ui, sans-serif;
+    color: var(--ink);
+    -webkit-font-smoothing: antialiased;
+  }
+  *, *::before, *::after { box-sizing: border-box; }
+  body { margin: 0; background: #17181B; }
+  .board { background: linear-gradient(180deg, #121316 0%, #23242A 100%); padding: 48px 32px 56px; }
+  .board-head { max-width: 1200px; margin: 0 auto 24px; color: #F2EFE8; font-size: 32px; font-weight: 500; letter-spacing: -0.03em; }
+  .caption { text-align: center; margin: 16px auto 48px; color: #8E8A84; font-size: 16px; }
+  .caption b { color: #F2EFE8; font-weight: 500; }
+
+  .frame { container-type: inline-size; max-width: 1200px; margin: 0 auto; border-radius: 10px; overflow: hidden; box-shadow: 0 30px 80px rgba(0,0,0,.45); }
+  .screen { --u: calc(100cqw / 1440); position: relative; width: 100cqw; aspect-ratio: 1440 / 900; background: var(--paper); overflow: hidden; }
+  .grain::after {
+    content: ""; position: absolute; inset: 0; pointer-events: none; z-index: 50;
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='220' height='220'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 .55 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+    opacity: .15; mix-blend-mode: multiply;
+  }
+  .abs { position: absolute; }
+
+  /* header: brand + progress only */
+  .head { position: absolute; left: calc(40 * var(--u)); right: calc(40 * var(--u)); top: 0; height: calc(88 * var(--u)); display: flex; align-items: center; justify-content: space-between; }
+  .brand { display: flex; align-items: center; gap: calc(12 * var(--u)); font-size: calc(26 * var(--u)); font-weight: 600; letter-spacing: -0.03em; }
+  .eye { width: calc(28 * var(--u)); height: calc(28 * var(--u)); border: calc(2 * var(--u)) solid var(--ink); border-radius: 50%; display: grid; place-items: center; }
+  .eye::after { content: ""; width: 38%; height: 38%; background: var(--ink); border-radius: 50%; }
+  .progress { display: flex; align-items: center; gap: calc(10 * var(--u)); }
+  .progress i { width: calc(12 * var(--u)); height: calc(12 * var(--u)); border-radius: 50%; border: calc(2 * var(--u)) solid var(--ink); }
+  .progress i.d { background: var(--ink); }
+  .status { display: flex; align-items: center; gap: calc(10 * var(--u)); font-size: calc(18 * var(--u)); margin-right: calc(28 * var(--u)); }
+  .status::before { content: ""; width: calc(10 * var(--u)); height: calc(10 * var(--u)); border-radius: 50%; background: #2FBF7F; }
+
+  /* gaze */
+  .gaze { position: absolute; width: calc(170 * var(--u)); height: calc(170 * var(--u)); transform: translate(-50%, -50%); pointer-events: none; z-index: 1; }
+  .gaze::before { content: ""; position: absolute; inset: calc(-90 * var(--u)); background: radial-gradient(closest-side, rgba(255,255,255,.95), rgba(255,255,255,.5) 45%, rgba(255,255,255,0)); filter: blur(calc(6 * var(--u))); }
+  .gaze svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+  .gaze .orbit { fill: none; stroke: var(--ink); stroke-width: 1.2; stroke-dasharray: 1.5 5; }
+  .gaze .arc { fill: none; stroke: var(--ink); stroke-width: 5; stroke-linecap: round; stroke-dasharray: 427; stroke-dashoffset: 150; transform: rotate(-90deg); transform-origin: 85px 85px; animation: dwell 3.2s cubic-bezier(.4,0,.2,1) infinite; }
+  @keyframes dwell { 0% { stroke-dashoffset: 427; } 47% { stroke-dashoffset: 0; } 60% { stroke-dashoffset: 0; opacity: 1; } 75% { opacity: 0; stroke-dashoffset: 0; } 76% { stroke-dashoffset: 427; } 100% { opacity: 1; stroke-dashoffset: 427; } }
+  @keyframes bar { 0% { width: 0; } 47% { width: 100%; } 75% { width: 100%; opacity: 1; } 76% { width: 0; opacity: 0; } 100% { width: 0; opacity: 1; } }
+
+  /* ---------- 01 Feeling Map: 4 × 3, full bleed ---------- */
+  .map { position: absolute; left: calc(24 * var(--u)); top: calc(88 * var(--u)); width: calc(1392 * var(--u)); height: calc(788 * var(--u)); border-radius: calc(28 * var(--u)); overflow: hidden; }
+  .field {
+    position: absolute; inset: -8%;
+    background:
+      radial-gradient(40% 55% at 6% 8%,   var(--f-coral) 0%, transparent 72%),
+      radial-gradient(34% 46% at 10% 50%, #F29A72 0%, transparent 70%),
+      radial-gradient(34% 48% at 36% 14%, var(--f-salmon) 0%, transparent 70%),
+      radial-gradient(30% 44% at 50% 30%, var(--f-pink) 0%, transparent 72%),
+      radial-gradient(40% 55% at 94% 8%,  var(--f-yellow) 0%, transparent 72%),
+      radial-gradient(34% 48% at 74% 46%, #F4D58F 0%, transparent 72%),
+      radial-gradient(42% 58% at 6% 96%,  var(--f-lilac) 0%, transparent 74%),
+      radial-gradient(40% 54% at 38% 94%, var(--f-blue) 0%, transparent 74%),
+      radial-gradient(44% 58% at 92% 94%, var(--f-mint) 0%, transparent 74%),
+      #E8DCD3;
+    filter: blur(calc(36 * var(--u)));
+    animation: drift 22s ease-in-out infinite alternate;
+  }
+  @keyframes drift { from { transform: translate3d(-1%, -1%, 0) scale(1.02); } to { transform: translate3d(1%, 1%, 0) scale(1.04); } }
+  .cells { position: absolute; inset: 0; z-index: 2; display: grid; grid-template-columns: repeat(4, 1fr); grid-template-rows: repeat(3, 1fr); }
+  .cell { position: relative; border-right: 1px solid var(--rule); border-bottom: 1px solid var(--rule); padding: 0 calc(36 * var(--u)); display: flex; align-items: center; }
+  .cell:nth-child(4n) { border-right: 0; }
+  .cell:nth-child(n+9) { border-bottom: 0; }
+  .cell .w { font-size: calc(36 * var(--u)); letter-spacing: -0.02em; line-height: 1; }
+  .cell.on { background: rgba(255,255,255,.3); box-shadow: inset 0 0 0 calc(4 * var(--u)) var(--ink); }
+  .cell.on:first-child { border-radius: calc(28 * var(--u)) 0 0 0; }
+  .cell.on .w { font-size: calc(64 * var(--u)); font-weight: 500; letter-spacing: -0.04em; }
+  .cell .fill { position: absolute; left: calc(4 * var(--u)); bottom: calc(4 * var(--u)); height: calc(14 * var(--u)); width: 45%; max-width: calc(100% - 8 * var(--u)); background: var(--ink); animation: bar 3.2s cubic-bezier(.4,0,.2,1) infinite; }
+
+  /* ---------- big targets ---------- */
+  .target { position: absolute; border: calc(2 * var(--u)) solid var(--rule-strong); border-radius: calc(28 * var(--u)); background: var(--paper-2); overflow: hidden; z-index: 2; }
+  .target.on { border: calc(4 * var(--u)) solid var(--ink); background: #FFFDF8; }
+  .target .fill { position: absolute; left: 0; bottom: 0; height: calc(14 * var(--u)); background: var(--ink); width: 45%; animation: bar 3.2s cubic-bezier(.4,0,.2,1) infinite; }
+  .back { display: flex; align-items: center; gap: calc(18 * var(--u)); padding-left: calc(40 * var(--u)); font-size: calc(34 * var(--u)); font-weight: 500; letter-spacing: -0.02em; }
+  .back svg { width: calc(40 * var(--u)); height: calc(40 * var(--u)); }
+
+  /* ---------- 02 About ---------- */
+  .title { position: absolute; left: calc(392 * var(--u)); top: calc(104 * var(--u)); height: calc(184 * var(--u)); display: flex; align-items: center; font-size: calc(76 * var(--u)); font-weight: 500; letter-spacing: -0.045em; line-height: 1; gap: calc(22 * var(--u)); }
+  .feel { position: relative; isolation: isolate; }
+  .feel::before { content: ""; position: absolute; inset: calc(-34 * var(--u)) calc(-46 * var(--u)); background: radial-gradient(closest-side, var(--f-coral), rgba(240,138,93,0)); filter: blur(calc(12 * var(--u))); z-index: -1; }
+  .opt { display: flex; flex-direction: column; justify-content: flex-end; padding: calc(40 * var(--u)); gap: calc(14 * var(--u)); }
+  .opt h3 { margin: 0; font-size: calc(56 * var(--u)); font-weight: 500; letter-spacing: -0.04em; line-height: 1; }
+  .opt p { margin: 0; font-size: calc(26 * var(--u)); color: var(--ink-2); }
+  .opt-glow { position: absolute; z-index: 1; width: calc(560 * var(--u)); height: calc(560 * var(--u)); left: calc(-40 * var(--u)); top: calc(330 * var(--u)); background: radial-gradient(closest-side, rgba(240,138,93,.35), rgba(240,138,93,0)); filter: blur(calc(20 * var(--u))); }
+  .opt.on { z-index: 3; background: rgba(255,253,248,.7); }
+
+  /* ---------- 03 Review ---------- */
+  .text { position: absolute; left: calc(392 * var(--u)); right: calc(64 * var(--u)); top: calc(118 * var(--u)); font-size: calc(46 * var(--u)); line-height: 1.28; letter-spacing: -0.02em; margin: 0; }
+  .text mark { background: none; color: inherit; position: relative; isolation: isolate; font-weight: 500; }
+  .text mark::before { content: ""; position: absolute; inset: calc(-14 * var(--u)) calc(-22 * var(--u)); background: radial-gradient(closest-side, var(--f-coral), rgba(240,138,93,0)); filter: blur(calc(8 * var(--u))); z-index: -1; }
+  .wave { position: absolute; left: calc(64 * var(--u)); top: calc(340 * var(--u)); display: flex; align-items: center; gap: calc(6 * var(--u)); height: calc(48 * var(--u)); }
+  .wave i { width: calc(6 * var(--u)); border-radius: 9px; background: var(--ink); animation: wave 1.1s ease-in-out infinite; }
+  .wave i:nth-child(1){height:30%;animation-delay:-.2s}.wave i:nth-child(2){height:70%;animation-delay:-.5s}.wave i:nth-child(3){height:100%;animation-delay:-.1s}.wave i:nth-child(4){height:55%;animation-delay:-.7s}.wave i:nth-child(5){height:80%;animation-delay:-.3s}
+  @keyframes wave { 50% { transform: scaleY(.45); } }
+  .go { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+  .go.on { border-color: var(--ink); background: var(--ink); box-shadow: 0 0 0 calc(6 * var(--u)) var(--paper), 0 0 0 calc(10 * var(--u)) var(--ink); }
+  .go .fill { background: var(--f-mint); }
+  .big-label { display: flex; align-items: center; justify-content: center; height: 100%; gap: calc(20 * var(--u)); font-size: calc(48 * var(--u)); font-weight: 500; letter-spacing: -0.035em; }
+  .big-label svg { width: calc(48 * var(--u)); height: calc(48 * var(--u)); }
+
+  /* ---------- 00 Foundations (minimal) ---------- */
+  .sheet { --u: calc(100cqw / 1440); background: var(--paper); position: relative; padding: calc(64 * var(--u)); display: grid; grid-template-columns: 1fr 1fr 1.1fr; gap: calc(64 * var(--u)); align-items: start; }
+  .sheet .k { font-size: calc(16 * var(--u)); color: var(--ink-2); margin-bottom: calc(20 * var(--u)); }
+  .aa { font-size: calc(160 * var(--u)); font-weight: 500; letter-spacing: -0.06em; line-height: .8; }
+  .aa small { display: block; font-size: calc(22 * var(--u)); letter-spacing: -0.01em; font-weight: 400; margin-top: calc(28 * var(--u)); color: var(--ink-2); }
+  .dots { display: grid; grid-template-columns: repeat(4, 1fr); gap: calc(14 * var(--u)); }
+  .dots span { aspect-ratio: 1; border-radius: 50%; border: 1px solid var(--rule); }
+  .size { position: relative; width: calc(336 * var(--u)); height: calc(184 * var(--u)); border: calc(3 * var(--u)) solid var(--ink); border-radius: calc(24 * var(--u)); display: grid; place-items: center; }
+  .size .e { width: calc(200 * var(--u)); height: calc(200 * var(--u)); border-radius: 50%; border: 1.5px dashed var(--ink); background: radial-gradient(closest-side, rgba(255,255,255,.9), rgba(255,255,255,0)); }
+  .nums { display: flex; gap: calc(40 * var(--u)); margin-top: calc(28 * var(--u)); }
+  .nums div { font-size: calc(18 * var(--u)); color: var(--ink-2); }
+  .nums b { display: block; font-size: calc(40 * var(--u)); font-weight: 500; letter-spacing: -0.04em; color: var(--ink); }
+
+  @media (prefers-reduced-motion: reduce) { .field, .gaze .arc, .target .fill, .wave i { animation: none !important; } }
+</style>
+</head>
+<body>
+<div class="board gl">
+  <div class="board-head">Glance — v2</div>
+
+  <!-- ============ 01 FEELING MAP ============ -->
+  <div class="frame">
+    <div class="screen grain" role="img" aria-label="Feeling Map, gaze holding on Frustrated">
+      <div class="head">
+        <div class="brand"><span class="eye"></span>glance</div>
+        <div class="progress"><i class="d"></i><i></i><i></i><i></i></div>
+      </div>
+
+      <div class="map">
+        <div class="field"></div>
+        <div class="gaze" style="left: calc(230 * var(--u)); top: calc(392 * var(--u));"></div>
+        <div class="cells">
+          <div class="cell"><span class="w">Angry</span></div>
+          <div class="cell"><span class="w">Stressed</span></div>
+          <div class="cell"><span class="w">Excited</span></div>
+          <div class="cell"><span class="w">Delighted</span></div>
+          <div class="cell on"><span class="w">Frustrated</span><div class="fill"></div></div>
+          <div class="cell"><span class="w">Worried</span></div>
+          <div class="cell"><span class="w">Hopeful</span></div>
+          <div class="cell"><span class="w">Happy</span></div>
+          <div class="cell"><span class="w">Disappointed</span></div>
+          <div class="cell"><span class="w">Sad</span></div>
+          <div class="cell"><span class="w">Calm</span></div>
+          <div class="cell"><span class="w">Content</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="caption"><b>01 — Feeling</b> · 12 regions, 348 × 262 each</div>
+
+  <!-- ============ 02 ABOUT ============ -->
+  <div class="frame">
+    <div class="screen grain" role="img" aria-label="Choose what the feeling is about">
+      <div class="head">
+        <div class="brand"><span class="eye"></span>glance</div>
+        <div style="display:flex;align-items:center"><span class="status">Agent waiting</span><div class="progress"><i class="d"></i><i class="d"></i><i></i><i></i></div></div>
+      </div>
+
+      <div class="target back" style="left:calc(24 * var(--u)); top:calc(104 * var(--u)); width:calc(336 * var(--u)); height:calc(184 * var(--u));">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>Back
+      </div>
+      <div class="title"><span class="feel">Frustrated</span> about…</div>
+
+      <div class="opt-glow"></div>
+      <div class="target opt on" style="left:calc(24 * var(--u)); top:calc(312 * var(--u)); width:calc(448 * var(--u)); height:calc(564 * var(--u));">
+        <h3>Late delivery</h3><p>7 days late</p><div class="fill"></div>
+      </div>
+      <div class="target opt" style="left:calc(496 * var(--u)); top:calc(312 * var(--u)); width:calc(448 * var(--u)); height:calc(564 * var(--u));">
+        <h3>Damaged item</h3><p>Table lamp</p>
+      </div>
+      <div class="target opt" style="left:calc(968 * var(--u)); top:calc(312 * var(--u)); width:calc(448 * var(--u)); height:calc(564 * var(--u));">
+        <h3>Both</h3><p>Late and damaged</p>
+      </div>
+    </div>
+  </div>
+  <div class="caption"><b>02 — About</b> · options come from the page</div>
+
+  <!-- ============ 03 REVIEW ============ -->
+  <div class="frame">
+    <div class="screen grain" role="img" aria-label="Review the written message">
+      <div class="head">
+        <div class="brand"><span class="eye"></span>glance</div>
+        <div style="display:flex;align-items:center"><span class="status">Agent waiting</span><div class="progress"><i class="d"></i><i class="d"></i><i class="d"></i><i class="d"></i></div></div>
+      </div>
+
+      <div class="target back" style="left:calc(24 * var(--u)); top:calc(104 * var(--u)); width:calc(336 * var(--u)); height:calc(184 * var(--u));">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>Back
+      </div>
+      <div class="wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+      <p class="text">My order KH-48213 arrived on 25&nbsp;November, a week after the 18&nbsp;November date I was given. I feel <mark>frustrated</mark> that nobody told me about the delay. Please explain what happened.</p>
+
+      <div class="target" style="left:calc(24 * var(--u)); top:calc(600 * var(--u)); width:calc(448 * var(--u)); height:calc(276 * var(--u));">
+        <div class="big-label"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg>Again</div>
+      </div>
+      <div class="target go on" style="left:calc(496 * var(--u)); top:calc(600 * var(--u)); width:calc(920 * var(--u)); height:calc(276 * var(--u));">
+        <div class="big-label"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Use this</div>
+        <div class="fill"></div>
+      </div>
+    </div>
+  </div>
+  <div class="caption"><b>03 — Review</b> · read aloud automatically</div>
+
+  <!-- ============ 00 FOUNDATIONS ============ -->
+  <div class="frame">
+    <div class="sheet grain">
+      <div>
+        <div class="k">Type</div>
+        <div class="aa">Aa<small>Inclusive Sans</small></div>
+      </div>
+      <div>
+        <div class="k">Colour, only for feelings</div>
+        <div class="dots">
+          <span style="background:#F08A5D"></span><span style="background:#F2A08F"></span><span style="background:#EDB0D2"></span><span style="background:#F5C565"></span>
+          <span style="background:#C3C6E4"></span><span style="background:#BBD0DC"></span><span style="background:#B2DABD"></span><span style="background:#141414"></span>
+        </div>
+      </div>
+      <div>
+        <div class="k">Target vs webcam accuracy</div>
+        <div class="size"><div class="e"></div></div>
+        <div class="nums"><div><b>±100 px</b>gaze error</div><div><b>336 × 184</b>smallest target</div></div>
+      </div>
+    </div>
+  </div>
+  <div class="caption"><b>00 — Foundations</b></div>
+</div>
+</body>
+</html>

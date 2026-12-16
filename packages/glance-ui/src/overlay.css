@@ -1,0 +1,88 @@
+/* Overlay — the 3 × 3 answer board over a live website (Apple widget / Notion command-palette style).
+   White widget cards on a frosted backdrop; colour lives in a small icon tile, and floods the card only
+   when you look at it. Everything is inside the grid. Tokens come from glance.css. */
+.glance-overlay {
+  position: fixed; inset: 0; z-index: 2147483000; box-sizing: border-box;
+  display: grid; padding: 16px;
+  font-family: "Inclusive Sans", system-ui, sans-serif; color: var(--text); -webkit-font-smoothing: antialiased;
+  --gap: 14px; --radius: 30px;
+  background: oklch(96.5% 0.004 85 / .55);
+  backdrop-filter: blur(30px) saturate(1.7); -webkit-backdrop-filter: blur(30px) saturate(1.7);
+}
+.glance-overlay.is-hidden { display: block; pointer-events: none; background: none; backdrop-filter: none; -webkit-backdrop-filter: none; }
+.ov-board { min-height: 0; display: grid; }
+
+/* ---- tone: one hue per row meaning (OKLCH). tint = icon tile at rest, ink = glyph, ring when looked at ---- */
+.ov-tile.up    { --tint: oklch(94.5% 0.045 155); --tone: oklch(60% 0.14 155); }
+.ov-tile.level { --tint: oklch(94% 0.012 80);    --tone: oklch(52% 0.025 75); }
+.ov-tile.down  { --tint: oklch(94.5% 0.035 25);  --tone: oklch(60% 0.17 27); }
+
+/* ---- the card ---- */
+.glance-overlay .ov-tile {
+  display: flex; flex-direction: column; justify-content: space-between; align-items: flex-start;
+  padding: 22px 24px 26px; text-align: left;
+  background: linear-gradient(180deg, #fff 0%, oklch(98.6% 0.002 85) 100%);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .9), 0 0 0 1px rgba(20, 20, 20, .055),
+              0 1px 2px rgba(20, 20, 20, .04), 0 14px 34px -14px rgba(20, 20, 20, .16);
+  transition: background .3s, box-shadow .25s, transform .45s var(--spring);
+}
+/* Looked at: the card takes its row colour, like a highlighted widget. */
+.glance-overlay .ov-tile[data-look] {
+  background: linear-gradient(180deg, color-mix(in oklch, var(--tint) 85%, #fff) 0%, #fff 75%);
+  box-shadow: inset 0 0 0 2px var(--tone), 0 18px 40px -16px color-mix(in oklch, var(--tone) 45%, transparent);
+}
+.ov-label { display: contents; }
+.glance-overlay .ov-mark {
+  width: 44px; height: 44px; padding: 11px; border-radius: 13px; box-sizing: border-box;
+  background: var(--tint); color: var(--tone); stroke-width: 2.4; transition: background .25s, color .25s;
+}
+.glance-overlay .ov-tile[data-look] .ov-mark { background: var(--tone); color: #fff; }
+.ov-text { font-size: clamp(24px, 2.2vw, 34px); font-weight: 500; letter-spacing: -0.02em; line-height: 1.15; color: var(--text); }
+
+/* •• command = a shortcut key, top-right (like ⌘N in a command palette) */
+.glance-overlay .ov-tile .cmd {
+  top: 22px; right: 22px; left: auto; bottom: auto; translate: none;
+  height: auto; padding: 0; gap: 8px; background: none; box-shadow: none;
+  font-size: 15px; font-weight: 400; color: var(--text-3);
+}
+.glance-overlay .ov-tile .cmd svg { width: 14px; height: 14px; }
+.glance-overlay .cmd-dots {
+  height: 28px; min-width: 34px; padding: 0 8px; justify-content: center; align-items: center; border-radius: 8px;
+  background: #fff; box-shadow: inset 0 0 0 1px rgba(20, 20, 20, .1), 0 1px 0 rgba(20, 20, 20, .05);
+}
+.glance-overlay .cmd-dots i { width: 5px; height: 5px; }
+.glance-overlay .ov-tile[data-look] .cmd { color: var(--text); background: none; box-shadow: none; }
+
+/* long-blink progress: a thin rounded bar inset along the bottom */
+.glance-overlay .ov-tile .fill {
+  left: 24px; bottom: 12px; height: 3px; border-radius: 2px; background: var(--tone);
+  width: calc(var(--p, 0) * (100% - 48px));
+}
+
+/* ---- the centre cell: context, not a target (a safe place to rest your eyes) ---- */
+.ov-status {
+  display: flex; flex-direction: column; justify-content: center; gap: 8px; padding: 24px 26px;
+  border-radius: var(--radius); background: oklch(98% 0.003 85 / .55);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .7), 0 0 0 1px rgba(20, 20, 20, .04);
+}
+.ov-kicker { display: flex; align-items: center; gap: 7px; font-size: 14px; color: var(--text-3); }
+.ov-kicker i { width: 3px; height: 3px; border-radius: 50%; background: currentColor; }
+.ov-question { font-size: clamp(19px, 1.6vw, 24px); line-height: 1.3; letter-spacing: -0.012em; color: var(--text); font-weight: 500; }
+.ov-said { font-size: clamp(19px, 1.6vw, 24px); line-height: 1.3; color: var(--text-2); animation: crumbIn .45s var(--spring) backwards; }
+.ov-said b { color: var(--text); font-weight: 500; }
+
+/* ---- hidden: only the Show key, bottom-middle ---- */
+.ov-ghost { position: fixed; inset: 16px; pointer-events: none; }
+.ov-show { background: transparent !important; box-shadow: none !important; pointer-events: none; overflow: visible; }
+.glance-overlay .ov-show .cmd {
+  pointer-events: auto; cursor: pointer; height: 48px; padding: 0 16px 0 10px; gap: 10px; border-radius: 16px;
+  font-size: 16px; color: var(--text);
+  background: oklch(99% 0.002 85 / .85); backdrop-filter: blur(20px) saturate(1.6); -webkit-backdrop-filter: blur(20px) saturate(1.6);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .9), 0 0 0 1px rgba(20, 20, 20, .06), 0 12px 30px -10px rgba(20, 20, 20, .2);
+  animation: pop .5s var(--spring);
+}
+.ov-show .fill { display: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .ov-said, .target.commanded, .target.commanded .cmd, .glance-overlay .ov-show .cmd { animation: none !important; }
+}

@@ -1,0 +1,7 @@
+/* Full-screen Glance apps only (not the overlay): the page itself becomes Glance paper. */
+html, body, #root { height: 100%; margin: 0; }
+body {
+  background: var(--paper); color: var(--ink);
+  font-family: "Inclusive Sans", system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased; overflow: hidden;
+}

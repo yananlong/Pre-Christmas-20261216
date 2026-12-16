@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <base href="/" />
+    <title>Glance</title>
+    <script>
+      // Chrome extension APIs, simulated. Everything goes through the shell (window.parent.__sim),
+      // which owns the fake tab, the page iframe and storage.
+      (() => {
+        const P = window.parent.__sim;
+        const set = () => { const s = new Set(); return { s, addListener: (f) => s.add(f), removeListener: (f) => s.delete(f), hasListener: (f) => s.has(f) }; };
+        const onStore = set(), onMsg = set(), onUpd = set(), onAct = set(), onCreated = set();
+        P.panelHooks = { onStore, onMsg, onUpd, onAct };
+        window.chrome = {
+          storage: {
+            local: {
+              get: async (keys) => P.store.get(keys),
+              set: async (o) => P.store.set(o),
+              remove: async () => {},
+            },
+            session: { get: async () => ({}), set: async () => {} },
+            onChanged: onStore,
+          },
+          tabs: {
+            query: async () => [P.tab()],
+            get: async () => P.tab(),
+            sendMessage: (_id, msg) => P.toPage(msg),
+            onActivated: onAct,
+            onUpdated: onUpd,
+            onCreated,
+            create: async ({ url }) => P.navigate(url),
+            update: async (_id, { url }) => P.navigate(url),
+            connect: (_id, { name }) => P.connect(name),
+            captureVisibleTab: async () => "",
+          },
+          runtime: {
+            id: "glance-sim",
+            getURL: (x) => "/" + x,
+            onMessage: onMsg,
+            sendMessage: async () => undefined,
+          },
+          scripting: { executeScript: async () => [] },
+          sidePanel: { open: async () => {} },
+        };
+        // No real camera in the simulator: the gaze stand-in reads the mouse instead.
+        const fake = async () => ({ getTracks: () => [] });
+        if (navigator.mediaDevices) navigator.mediaDevices.getUserMedia = fake;
+        else Object.defineProperty(navigator, "mediaDevices", { value: { getUserMedia: fake } });
+      })();
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="../src/panel/main.jsx"></script>
+  </body>
+</html>

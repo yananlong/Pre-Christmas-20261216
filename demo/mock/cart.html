@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>ShopDemo: Shopping Basket</title><link rel="stylesheet" href="style.css"></head>
+<body>
+<nav class="top"><a class="logo" href="index.html">shop<b>demo</b></a><span style="flex:1"></span><a href="cart.html" id="nav-cart">🛒 <b>Cart</b></a></nav>
+<main class="cart">
+  <section>
+    <h1>Shopping Basket</h1>
+    <div id="line" class="line">
+      <div class="img sm">🥾</div>
+      <div><b>Trailrunner Men's Waterproof Hiking Boots</b><p class="green">In stock</p>
+        <label>Qty: <select aria-label="Quantity" id="qty"><option>1</option><option>2</option><option>3</option></select></label>
+        <a href="#" onclick="localStorage.cart=0;document.getElementById('line').remove();return false">Delete</a>
+        <a href="#">Save for later</a></div>
+      <div class="price">£64.99</div>
+    </div>
+  </section>
+  <aside class="buybox">
+    <p>Subtotal (<span id="n">1</span> item): <b>£64.99</b></p>
+    <button class="btn yellow" name="proceedToRetailCheckout" onclick="location.href='checkout.html'">Proceed to Checkout</button>
+    <a href="index.html" class="small">Continue shopping</a>
+  </aside>
+</main>
+<script>document.getElementById('n').textContent = localStorage.cart || 1;</script>
+</body></html>

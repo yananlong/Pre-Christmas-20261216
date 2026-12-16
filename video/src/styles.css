@@ -1,0 +1,27 @@
+/* Glance tokens, copied from extension/src/overlay/tokens.css (there they sit on :host, inside the shadow root). */
+:root {
+  --font-sans: "Hyperlegible Sans", system-ui, -apple-system, sans-serif;
+  --ink: #000000; --text: #171717; --text-2: #646464; --text-3: #9B9B9B;
+  --surface: #FFFFFF; --surface-2: #FAFAFA;
+  --line: rgba(0, 0, 0, .08); --line-strong: rgba(0, 0, 0, .12);
+  --look: #29A383; --armed: #FBDCEF;
+  --fill-1: #E2F0BD; --fill-2: #EEF6D6; --fill-3: #FFF7C2; --fill-4: #FFDFB5; --fill-5: #FBDCEF; --fill-6: #F6CEE7;
+  --ok: #1F9D55; --danger: #DA2F35;
+  --grid-inset: 20px; --grid-gap: 8px; --tile-radius: 10px; --radius-sm: 6px; --radius-md: 8px;
+  --shadow-tile: 0 0 0 1px var(--line), 0 1px 2px rgba(0, 0, 0, .04), 0 12px 32px -16px rgba(0, 0, 0, .18);
+  --shadow-tile-on: 0 0 0 1px var(--line-strong), 0 1px 2px rgba(0, 0, 0, .04), 0 16px 36px -16px rgba(0, 0, 0, .25);
+  --shadow-surface: 0 0 0 1px #EBEBEB, 0 2px 2px rgba(0, 0, 0, .04), 0 8px 16px -4px rgba(0, 0, 0, .08);
+  --ease: cubic-bezier(.2, .8, .2, 1);
+  /* Video-only colours */
+  --sys: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", sans-serif;
+  --navy: #14213D;
+}
+/* Every frame is drawn from props, so CSS transitions would only show a half-finished state. */
+*, *::before, *::after { transition: none !important; animation: none !important; }
+/* overlay.css sets every element to Hyperlegible Sans (fine inside its shadow root). Here only Glance gets it;
+   the Mac and the website keep the system font. */
+body { font-family: var(--sys); }
+body * { font-family: inherit; }
+body .gaze-grid, body .gaze-grid * { font-family: var(--font-sans); }
+/* Plain zeros: Hyperlegible Sans slashes 0 by default, which flickers like a glitch in motion. Its tabular figures are plain. */
+body .gaze-grid, body .gaze-grid * { font-variant-numeric: tabular-nums; }
