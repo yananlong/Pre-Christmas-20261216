@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Glance voice guide</title>
+<style>
+  body { font: 18px/1.6 system-ui, sans-serif; max-width: 36rem; margin: 12vh auto; padding: 0 1.5rem; color: #111; }
+  h1 { font-weight: 600; }
+  p { color: #444; }
+</style>
+<h1>Glance voice guide</h1>
+<p>Click the launcher in the corner and start a voice chat. Ask for the introduction or the set-up walkthrough, in English or French.</p>
+<fish-agent agent-name="Glance guide"></fish-agent>
+<script src="https://unpkg.com/@fishaudio/agent-widget-embed" async></script>
+<script>
+  document.querySelector("fish-agent").sessionTokenProvider = async () => {
+    const response = await fetch("/voice-session", { method: "POST" });
+    if (!response.ok) throw new Error("backend answered " + response.status);
+    return response.json();
+  };
+</script>
+</html>

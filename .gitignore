@@ -39,3 +39,6 @@ demo/server.log
 demo/.venv-gaze/
 demo/models/*.pkl
 .DS_Store
+
+# Fish voice agent
+demo/fish-agent/.fish-agent.json
