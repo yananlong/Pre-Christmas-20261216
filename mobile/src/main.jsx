@@ -4,6 +4,8 @@ import { Capacitor, CapacitorHttp, registerPlugin } from '@capacitor/core';
 import { GazeCalibration, useGaze } from 'react-gaze-tracker';
 import { httpsUrl, pageScript, runAgent } from './agent.js';
 import { createAgentCore } from './agent-core.js';
+import { headFocus } from './head-focus.js';
+import { confirmAction, overlayFocusAt, preBlinkAction } from './overlay-selection.js';
 import './style.css';
 
 // Only the local app shell has this bridge. The separate browser view has none.
@@ -46,23 +48,37 @@ function App() {
   const [overlayPermissions, setOverlayPermissions] = useState(null);
   const [overlayActive, setOverlayActive] = useState(false);
   const [overlayTarget, setOverlayTarget] = useState(null);
+  const [overlayPending, setOverlayPending] = useState(null);
   const [overlayStatus, setOverlayStatus] = useState('');
+  const [headEnabled, setHeadEnabled] = useState(false);
   const [blinkMs, setBlinkMs] = useState(() => {
     const stored = Number(localStorage.getItem('glance.blinkHoldMs'));
     return Number.isFinite(stored) && stored >= 500 && stored <= 1500 ? stored : 700;
   });
   const slot = useRef(null), pendingRef = useRef(null), controller = useRef(null), runningRef = useRef(false), coreRef = useRef(null);
   const picks = useRef([]), lookingRef = useRef(null), armedRef = useRef(null), actionRef = useRef(() => {}), gazeActive = useRef(true);
-  const overlayFocus = useRef({ active: false, packageName: null });
-  overlayFocus.current = { active: android && overlayActive, packageName: overlayTarget?.packageName ?? null };
-  const onGaze = useCallback(({ x, y, fx, fy }) => {
-    if (!gazeActive.current) { picks.current = []; return; }
+  const headState = useRef({ enabled: false, anchor: null });
+  const updateHeadState = useCallback((enabled) => {
+    headState.current = { enabled: !!enabled, anchor: null };
+    picks.current = []; armedRef.current = null; setArmed(null); setHeadEnabled(!!enabled);
+  }, []);
+  const overlayFocus = useRef({ active: false, packageName: null, pendingPackage: null });
+  const overlayLifecycle = useRef({ active: false, calibrated: false });
+  overlayFocus.current = { active: android && overlayActive, packageName: overlayTarget?.packageName ?? null, pendingPackage: overlayPending };
+  const onGaze = useCallback(({ fx, fy, head }) => {
+    if (!gazeActive.current) { picks.current = []; headState.current.anchor = null; return; }
+    ({ x: fx, y: fy } = headFocus(fx, fy, head, headState.current));
     let id = null;
-    if (overlayFocus.current.active && overlayFocus.current.packageName) {
-      // The native overlay uses the same normalized screen grid: up, down, back, pause.
-      id = fy < 0.5 ? (fx < 0.5 ? 'up' : 'down') : (fx < 0.5 ? 'back' : 'pause');
+    if (overlayFocus.current.active && overlayFocus.current.pendingPackage) {
+      id = overlayFocusAt(fx, fy, true);
+    } else if (overlayFocus.current.active && overlayFocus.current.packageName) {
+      // Native controls occupy the centres of this same 2-by-3 screen grid.
+      id = overlayFocusAt(fx, fy, false);
+    } else if (overlayFocus.current.active) {
+      id = null;
     } else {
       const buttons = Array.from(document.querySelectorAll('[data-gaze-action]'));
+      const x = fx * innerWidth, y = fy * innerHeight;
       const hit = buttons.find((button) => {
         const r = button.getBoundingClientRect();
         return x >= r.left && x < r.right && y >= r.top && y < r.bottom;
@@ -79,38 +95,36 @@ function App() {
     if (!gazeActive.current) return;
     const now = performance.now();
     const blinkStart = startedAt ?? now;
-    const prior = picks.current.filter((p) => p.t <= blinkStart - 250);
-    const sample = prior.length ? prior[prior.length - 1] : picks.current.at(-1);
-    const id = sample?.id;
-    if (!id || sample.t > blinkStart || blinkStart - sample.t > 1000) return;
-    const previous = armedRef.current;
-    if (previous?.id === id && now - previous.at < 8000) {
-      armedRef.current = null; setArmed(null);
-      const targetPackage = overlayFocus.current.packageName;
-      if (overlayFocus.current.active && targetPackage) {
-        void AndroidOverlay.select({ id, expectedPackage: targetPackage }).catch((error) => {
-          setOverlayStatus(`The native action was rejected: ${error.message}`);
-        });
-      } else actionRef.current(id);
-    } else {
-      armedRef.current = { id, at: now }; setArmed(id);
+    const id = preBlinkAction(picks.current, blinkStart);
+    if (!id) return;
+    const result = confirmAction(armedRef.current, id, now);
+    armedRef.current = result.armed;
+    setArmed(result.armed?.id ?? null);
+    if (result.confirmed) {
+      actionRef.current(id);
     }
   } });
   gazeActive.current = !settings && !cal && (android && overlayActive
-    ? !!overlayTarget?.packageName && gaze.calibrated
+    ? !!(overlayTarget?.packageName || overlayPending) && gaze.calibrated
     : !document.hidden);
+  const cameraRunning = gaze.status === 'ready' || gaze.status === 'tracking';
+  overlayLifecycle.current = { active: overlayActive, calibrated: gaze.calibrated };
+  useEffect(() => {
+    if (!gaze.face.found) { headState.current.anchor = null; picks.current = []; armedRef.current = null; setArmed(null); }
+  }, [gaze.face.found]);
   useEffect(() => { armedRef.current = null; setArmed(null); picks.current = []; }, [settings, cal, pending, running]);
   const refreshOverlayPermissions = useCallback(async () => {
     if (!android) return null;
     try {
       const permissions = await AndroidOverlay.getPermissions();
       setOverlayPermissions(permissions);
+      updateHeadState(permissions.headMotionEnabled);
       return permissions;
     } catch (error) {
       setOverlayStatus(`Overlay permission status unavailable: ${error.message}`);
       return null;
     }
-  }, [android]);
+  }, [android, updateHeadState]);
   useEffect(() => {
     if (startCal && gaze.status === 'ready') { setStartCal(false); setCal(true); }
     if (startCal && gaze.status === 'error') { setStartCal(false); setStatus(gaze.error?.message || 'Could not start the camera.'); }
@@ -123,17 +137,17 @@ function App() {
       if (!keepCamera) gaze.stop();
     };
     const onVisibility = () => {
-      if (document.hidden) suspend(android && overlayActive && gaze.calibrated);
+      if (document.hidden) suspend(android && overlayLifecycle.current.active && overlayLifecycle.current.calibrated);
       else if (android) void refreshOverlayPermissions();
     };
     document.addEventListener('visibilitychange', onVisibility);
     let active = true; let subscription;
-    if (native) Browser.addListener('suspend', () => suspend(android && overlayActive && gaze.calibrated)).then((item) => { if (active) subscription = item; else item.remove(); });
+    if (native) Browser.addListener('suspend', () => suspend(android && overlayLifecycle.current.active && overlayLifecycle.current.calibrated)).then((item) => { if (active) subscription = item; else item.remove(); });
     return () => {
       active = false; document.removeEventListener('visibilitychange', onVisibility); subscription?.remove();
       controller.current?.abort(); coreRef.current?.cancel(); pendingRef.current?.resolve(null); pendingRef.current = null; gaze.stop();
     };
-  }, [native, android, overlayActive, gaze.calibrated, refreshOverlayPermissions, gaze.stop]);
+  }, [native, android, refreshOverlayPermissions, gaze.stop]);
 
   const placeBrowser = useCallback(async () => {
     if (!native || !slot.current) return;
@@ -162,47 +176,48 @@ function App() {
       setOverlayStatus(`${label || 'Native control'} was handled${targetPackage ? ` in ${targetPackage}` : ''}.`);
     });
     void listen('dismiss', () => {
-      overlayFocus.current = { active: false, packageName: null };
+      overlayFocus.current = { active: false, packageName: null, pendingPackage: null };
       gazeActive.current = !document.hidden && gazeActive.current;
-      setOverlayActive(false); setOverlayTarget(null); setOverlayStatus('The cross-app overlay was closed.');
+      setOverlayActive(false); setOverlayTarget(null); setOverlayPending(null); setOverlayStatus('The cross-app overlay was closed.');
     });
-    void listen('targetChanged', ({ appName }) => {
-      overlayFocus.current = { active: true, packageName: null };
+    void listen('targetChanged', ({ appName, toPackage }) => {
+      overlayFocus.current = { active: true, packageName: null, pendingPackage: toPackage || null };
       gazeActive.current = false;
       controller.current?.abort(); coreRef.current?.cancel();
       pendingRef.current?.resolve(null); pendingRef.current = null; setPending(null); setRunning(false); runningRef.current = false;
       picks.current = []; armedRef.current = null; setArmed(null); lookingRef.current = null; setLooking(null);
       setOverlayActive(true);
-      setOverlayTarget(null);
+      setOverlayTarget(null); setOverlayPending(toPackage || null);
       setOverlayStatus(`Switched to ${appName || 'another app'}; controls are paused until you approve that app in the overlay.`);
     });
     void listen('targetApproved', ({ appName, packageName }) => {
-      overlayFocus.current = { active: true, packageName: packageName || null };
+      overlayFocus.current = { active: true, packageName: packageName || null, pendingPackage: null };
       setOverlayActive(true);
+      setOverlayPending(null);
       setOverlayTarget(packageName ? { appName: appName || packageName, packageName } : null);
       picks.current = []; armedRef.current = null; setArmed(null); lookingRef.current = null; setLooking(null);
       setOverlayStatus(`${appName || 'App'} approved. Cross-app controls are limited to Scroll up, Scroll down, Back, and Pause.`);
     });
     void listen('targetDeclined', ({ appName }) => {
-      overlayFocus.current = { active: true, packageName: null };
+      overlayFocus.current = { active: true, packageName: null, pendingPackage: null };
       gazeActive.current = false;
       gaze.stop(); setCal(false); setStartCal(false);
       setOverlayActive(true);
-      setOverlayTarget(null);
+      setOverlayTarget(null); setOverlayPending(null);
       setOverlayStatus(`${appName || 'App'} declined. The overlay remains paused.`);
     });
     void listen('targetUnverified', ({ reason }) => {
-      overlayFocus.current = { active: true, packageName: null };
+      overlayFocus.current = { active: true, packageName: null, pendingPackage: null };
       gazeActive.current = false;
       gaze.stop(); setCal(false); setStartCal(false);
       setOverlayActive(true);
-      setOverlayTarget(null); setOverlayStatus(`Overlay actions are paused: ${reason || 'the foreground app could not be verified'}.`);
+      setOverlayTarget(null); setOverlayPending(null); setOverlayStatus(`Overlay actions are paused: ${reason || 'the foreground app could not be verified'}.`);
     });
-    void listen('cameraUnavailable', ({ reason }) => {
+    void listen('cameraUnavailable', ({ reason, message }) => {
       gazeActive.current = false;
       gaze.stop();
       setCal(false); setStartCal(false);
-      setOverlayStatus(`Background eye tracking could not start: ${reason || 'Android did not grant camera foreground access'}.`);
+      setOverlayStatus(`Background eye tracking could not start: ${message || reason || 'Android did not grant camera foreground access'}.`);
     });
     void listen('cameraStopped', () => {
       gazeActive.current = false;
@@ -210,8 +225,9 @@ function App() {
       setCal(false); setStartCal(false);
       setOverlayStatus('Background eye tracking stopped from Android’s foreground notification.');
     });
+    void listen('headMotionChanged', ({ enabled }) => updateHeadState(enabled));
     return () => { active = false; subscriptions.forEach((subscription) => subscription.remove()); };
-  }, [android, refreshOverlayPermissions, gaze.stop]);
+  }, [android, refreshOverlayPermissions, gaze.stop, updateHeadState]);
   useEffect(() => {
     if (!native) return;
     let active = true; const subscriptions = [];
@@ -267,19 +283,35 @@ function App() {
     finally { core?.cancel(); if (coreRef.current === core) coreRef.current = null; pendingRef.current = null; setPending(null); runningRef.current = false; setRunning(false); controller.current = null; }
   };
   const direct = async (name) => {
-    if (name === 'stop') return stop();
+    if (name === 'head') {
+      const enabled = !headState.current.enabled;
+      if (android) {
+        try { await AndroidOverlay.setHeadMotion({ enabled }); }
+        catch (error) { setOverlayStatus(`Could not change head motion: ${error.message}`); }
+      } else updateHeadState(enabled);
+      return;
+    }
+    const pendingPackage = overlayFocus.current.pendingPackage;
+    if (overlayFocus.current.active && pendingPackage) {
+      try {
+        if (name === 'stop') await AndroidOverlay.hide();
+        else if (name === 'approve' || name === 'decline') await AndroidOverlay.selectPrompt({ id: name, expectedPackage: pendingPackage });
+      } catch (error) { setOverlayStatus(`The consent choice was rejected: ${error.message}`); }
+      return;
+    }
     if (name.startsWith('answer:')) return respond(name.slice(7));
     if (name === 'ask') { setTaskMenu(true); return; }
     if (name === 'menu-back') { setTaskMenu(false); return; }
     if (name.startsWith('task:')) { await startTask(name.slice(5)); return; }
     const targetPackage = overlayFocus.current.packageName;
     if (overlayFocus.current.active && targetPackage) {
-      if (['up', 'down', 'back', 'pause'].includes(name)) {
+      if (['up', 'down', 'back', 'pause', 'stop'].includes(name)) {
         try { await AndroidOverlay.select({ id: name, expectedPackage: targetPackage }); }
         catch (error) { setOverlayStatus(`The native action was rejected: ${error.message}`); }
       }
       return;
     }
+    if (name === 'stop') return stop();
     if (!native) { setStatus('Open the mobile app to browse.'); return; }
     try {
       if (name === 'back') await Browser.back({ expectedUrl: pageUrl });
@@ -288,7 +320,7 @@ function App() {
   };
   actionRef.current = direct;
   let actions = [];
-  if (overlayTarget) actions = [{ id: 'up', label: 'Scroll up' }, { id: 'down', label: 'Scroll down' }, { id: 'back', label: 'Back' }, { id: 'pause', label: 'Pause' }];
+  if (overlayTarget) actions = [{ id: 'back', label: 'Back' }, { id: 'head', label: `Head motion ${headEnabled ? 'On' : 'Off'}` }, { id: 'up', label: 'Scroll up' }, { id: 'down', label: 'Scroll down' }, { id: 'pause', label: 'Pause' }, { id: 'stop', label: 'Stop overlay' }];
   else if (pending) actions = [...pending.options.map((value) => ({ id: `answer:${value}`, label: value })), { id: 'stop', label: 'Stop' }];
   else if (running) actions = [{ id: 'stop', label: 'Stop' }];
   else if (taskMenu) actions = [{ id: 'task:Summarize what is visible on this page.', label: 'Summarize page' }, { id: 'task:Find and open the search on this site.', label: 'Find search' }, { id: 'task:Describe the main action available on this page.', label: 'Main action' }, { id: 'menu-back', label: 'Back' }];
@@ -296,15 +328,15 @@ function App() {
   useEffect(() => {
     if (!android || !overlayActive) return;
     void AndroidOverlay.update({
-      lookingId: overlayTarget ? looking : null,
-      armedId: overlayTarget ? armed : null,
-      cameraActive: gaze.status === 'ready',
+      lookingId: overlayTarget || overlayPending ? looking : null,
+      armedId: overlayTarget || overlayPending ? armed : null,
+      cameraActive: cameraRunning,
     }).catch((error) => {
       setOverlayActive(false); setOverlayTarget(null); setArmed(null); armedRef.current = null;
       void AndroidOverlay.hide().catch(() => {});
       setOverlayStatus(`Overlay update failed: ${error.message}`);
     });
-  }, [android, overlayActive, overlayTarget, looking, armed, gaze.status]);
+  }, [android, overlayActive, overlayTarget, overlayPending, looking, armed, cameraRunning]);
   const setupOverlay = async () => {
     const permissions = await refreshOverlayPermissions();
     if (!permissions) return;
@@ -318,26 +350,26 @@ function App() {
     try {
       if (overlayActive) {
         await AndroidOverlay.hide();
-        overlayFocus.current = { active: false, packageName: null };
+        overlayFocus.current = { active: false, packageName: null, pendingPackage: null };
         gazeActive.current = !document.hidden && gazeActive.current;
-        setOverlayActive(false); setOverlayTarget(null); setOverlayStatus('Cross-app overlay stopped.');
+        setOverlayActive(false); setOverlayTarget(null); setOverlayPending(null); setOverlayStatus('Cross-app overlay stopped.');
         return;
       }
       const permissions = await refreshOverlayPermissions();
       if (!permissions?.overlayGranted) { setOverlayStatus('Allow Glance to display over other apps first.'); return; }
-      overlayFocus.current = { active: true, packageName: null };
-      await AndroidOverlay.show({ tiles: actions, lookingId: null, armedId: null, cameraActive: gaze.status === 'ready' });
+      overlayFocus.current = { active: true, packageName: null, pendingPackage: null };
+      await AndroidOverlay.show({ tiles: actions, lookingId: null, armedId: null, cameraActive: cameraRunning });
       setOverlayActive(true); setOverlayStatus(permissions.accessibilityEnabled
         ? 'Overlay active. Glance will pause on app changes and ask before binding controls.'
         : 'Overlay visible; actions stay disabled until Android Accessibility integration is enabled.');
       setSettings(false);
     } catch (error) {
-      overlayFocus.current = { active: false, packageName: null };
-      setOverlayActive(false); setOverlayTarget(null); setOverlayStatus(`Could not start the overlay: ${error.message}`);
+      overlayFocus.current = { active: false, packageName: null, pendingPackage: null };
+      setOverlayActive(false); setOverlayTarget(null); setOverlayPending(null); setOverlayStatus(`Could not start the overlay: ${error.message}`);
     }
   };
   return <main>
-    <header><div><span className="eyemark">◉</span> <strong>Glance</strong></div><button className="plain" onClick={() => setSettings(true)}>Task & settings</button></header>
+    <header><div><span className="eyemark">◉</span> <strong>Glance</strong></div><button className="plain" data-gaze-action="back" onClick={() => direct('back')}>Back</button><button className="plain" data-gaze-action="head" onClick={() => direct('head')}>Head motion {headEnabled ? 'On' : 'Off'}</button><button className="plain" onClick={() => setSettings(true)}>Task & settings</button></header>
     <div className="address"><input aria-label="Web address" value={address} onChange={(e) => setAddress(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && visit()} /><button onClick={visit}>Go</button></div>
     <div className="browser" ref={slot} aria-label="In-app browser">{!native && <p>Mobile browser preview</p>}</div>
     <div className="message" role="status"><strong>{pending ? pending.question : status}</strong><span>{gaze.calibrated ? `Look at a tile; hold either eye for ${blinkMs} ms and release, twice to choose.` : 'Start eye tracking or tap a tile.'}</span></div>
@@ -350,11 +382,12 @@ function App() {
       <label>API key <span>(kept only until the app closes)</span><input type="password" autoComplete="off" value={key} onChange={(e) => setKey(e.target.value)} /></label>
       <label>Model <span>(optional)</span><input value={model} onChange={(e) => setModel(e.target.value)} placeholder={provider === 'h' ? 'legacy-model-1' : 'openrouter/free'} /></label>
       <p>Approvals are required before the assistant clicks, types or navigates. Some websites do not accept automated input.</p>
+      <button onClick={() => direct('head')}>Head motion {headEnabled ? 'On' : 'Off'}</button><p>Optional head movement helps steer focus. Turning it on or off does not select or navigate; gaze and eye selection remain available in either mode.</p>
       <label>Eye hold before release: {blinkMs} ms<input type="range" min="500" max="1500" step="100" value={blinkMs} onChange={(e) => { const value = Number(e.target.value); setBlinkMs(value); localStorage.setItem('glance.blinkHoldMs', String(value)); }} /></label>
       <p>Choose with either eye: hold and release once to arm, then repeat on the same control within 8 seconds to confirm.</p>
       {android && <section aria-label="Cross-app overlay setup">
         <h2>Cross-app overlay</h2>
-        <p>Android can display Glance controls over other apps. Overlay permission is required. Accessibility integration is optional and is needed before Glance can verify or act on another app. Glance pauses and asks before binding controls when the foreground app changes. Once approved, only generic Scroll up, Scroll down, Back, and Pause controls are available; browser tasks and model-generated actions stay disabled.</p>
+        <p>Android can display Glance controls over other apps. Overlay permission is required. Optional Accessibility integration is needed for app detection and cross-app gestures. Glance pauses and asks when a window event reports an app change; Android can delay or miss those events. Once approved, controls are limited to generic Scroll, Back, Pause, Stop, and head-motion focus assistance. Cross-app content is not captured.</p>
         <p>Overlay permission: {overlayPermissions ? (overlayPermissions.overlayGranted ? 'allowed' : 'not allowed') : 'checking'} · Accessibility integration: {overlayPermissions ? (overlayPermissions.accessibilityEnabled ? 'enabled' : 'not enabled') : 'checking'}</p>
         <div className="address">
           <button onClick={setupOverlay}>Set up Android permissions</button>

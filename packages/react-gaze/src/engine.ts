@@ -9,6 +9,8 @@ export interface StepOut {
   face: boolean;
   /** Eyes open (not blinking). */
   open: boolean;
+  /** Normalised head direction in camera coordinates, when a face is present. */
+  head: [number, number, number] | null;
   /** Estimated camera distance in cm (0 when no face). */
   distance: number;
   /** Samples gathered for the current capture window. */
@@ -57,6 +59,8 @@ export class GazeEngine {
     }
     return {
       pog: [r.normPog[0], r.normPog[1]], face, open,
+      head: face && r.headVector.length === 3 && r.headVector.every(Number.isFinite)
+        ? [r.headVector[0], r.headVector[1], r.headVector[2]] : null,
       distance: face ? r.faceOrigin3D[2] : 0,
       collected: this.capture?.samples.length ?? this.stream?.samples.length ?? 0, timestamp,
     };

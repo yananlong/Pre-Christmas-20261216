@@ -38,6 +38,7 @@ public final class GlanceOverlayPlugin extends Plugin {
         JSObject state = new JSObject();
         state.put("overlayGranted", Settings.canDrawOverlays(getContext()));
         state.put("accessibilityEnabled", GlanceAccessibilityService.isConnected());
+        state.put("headMotionEnabled", GlanceControls.headMotionEnabled(getContext()));
         String foreground = GlanceAccessibilityService.getForegroundPackage();
         state.put("foregroundVerified", foreground != null && !foreground.isEmpty());
         return state;
@@ -45,6 +46,13 @@ public final class GlanceOverlayPlugin extends Plugin {
 
     @PluginMethod public void getPermissions(PluginCall call) {
         call.resolve(permissionState());
+    }
+
+    @PluginMethod public void setHeadMotion(PluginCall call) {
+        Boolean enabled = call.getBoolean("enabled");
+        if (enabled == null) { call.reject("Choose whether head motion is on or off."); return; }
+        GlanceControls.setHeadMotionEnabled(getContext(), enabled);
+        call.resolve();
     }
 
     @PluginMethod public void requestOverlayPermission(PluginCall call) {
@@ -147,6 +155,16 @@ public final class GlanceOverlayPlugin extends Plugin {
             JSObject result = new JSObject();
             result.put("selected", true);
             call.resolve(result);
+        });
+    }
+
+    @PluginMethod public void selectPrompt(PluginCall call) {
+        String id = call.getString("id");
+        String expected = call.getString("expectedPackage");
+        getActivity().runOnUiThread(() -> {
+            if (!GlanceOverlayService.selectGazePrompt(id, expected)) {
+                call.reject("The consent prompt is stale or the foreground app changed.");
+            } else call.resolve();
         });
     }
 
