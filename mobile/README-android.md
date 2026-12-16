@@ -123,7 +123,7 @@ earlier node ids, and that stopping the overlay makes every call return
   sent to that provider in the request authorization header. It is not exposed
   to the website in the separate browser view. A Modal API key is the same:
   the proxy token (`wk-….ws-…`), an https endpoint URL and a model name. It
-  runs the agent when the legacy provider key is empty, and when Modal is selected.
+  replaces legacy provider whenever it is filled in, including when an legacy provider key is also present.
   The key is sent only to that https endpoint. OpenRouter is unchanged.
 - The browser agent's task state machine and action validation run in a local
   Rust/WASM module. JavaScript handles browser operations and provider network

@@ -8,11 +8,10 @@
 // keys into extension/dist on this computer only. npm run pack refuses to run while the file
 // exists, so they can't end up in the committed release zip either.
 export default {
-  hKey: "", // legacy provider (Agent agents): example.invalid → API keys
-  // Modal supplements legacy provider when hKey is empty. See extension/docs/MODAL.md.
-  // provider: "modal", // set this to prefer Modal even when hKey is filled in
-  // modalKey: "", // proxy token: wk-….ws-…
-  // modalUrl: "", // https://your-model.us-west.modal.direct
-  // modalModel: "",
+  // A Modal API key replaces hKey. See extension/docs/MODAL.md.
+  modalKey: "", // proxy token: wk-….ws-…
+  modalUrl: "", // https://your-model.us-west.modal.direct
+  modalModel: "",
+  hKey: "", // legacy provider, used only when modalKey is empty: example.invalid → API keys
   mistralKey: "", // Mistral (Voxtral voice and dictation): console.mistral.ai → API keys
 };

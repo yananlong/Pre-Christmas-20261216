@@ -1,17 +1,11 @@
 // One chat-completions client for the agent.
-//   legacy-provider: legacy provider Models API (Agent). Default.
 //   modal:    a Modal Model API or Endpoint. The API key is the proxy token
-//             joined as `wk-….ws-…`. It supplements legacy provider: when the H key
-//             is empty and Modal is filled in, the agent runs on Modal.
+//             joined as `wk-….ws-…`. A saved Modal key replaces legacy provider.
+//   legacy-provider: legacy provider Models API (Agent), used only when the Modal key is empty.
 //             See docs/MODAL.md.
 import { API_URL as H_URL } from "./legacy-provider.js";
 
 export { MODELS, parseJson } from "./legacy-provider.js";
-
-export const PROVIDERS = [
-  { id: "legacy-provider", label: "legacy provider" },
-  { id: "modal", label: "Modal" },
-];
 
 /** `https://host` or `https://host/v1` → `https://host/v1/chat/completions`. HTTP and embedded credentials are rejected. */
 export function modalChatUrl(base) {
@@ -33,22 +27,21 @@ export function modalConfig(s) {
   return { url, key, model, ready: !!(url && key && model) };
 }
 
-/** Modal is the call target when it is selected, or when it is supplementing a missing legacy provider key. */
+/** A Modal API key replaces the legacy provider key. legacy provider runs only when this key is empty. */
 export function usesModal(s) {
-  if (s?.provider === "modal") return true;
-  return !String(s?.hKey || "").trim() && modalConfig(s).ready;
+  return !!String(s?.modalKey || "").trim();
 }
 
 /** Is there enough configuration to call the agent? */
 export function hasProvider(s) {
-  if (s?.provider === "modal") return modalConfig(s).ready;
-  return !!String(s?.hKey || "").trim() || modalConfig(s).ready;
+  if (usesModal(s)) return modalConfig(s).ready;
+  return false; // The legacy provider is retired.
 }
 
 /** Message for the toast when there is not. */
 export function missingProviderMessage(s) {
-  if (s?.provider === "modal") return "Add your Modal API key, endpoint URL and model name in Settings to run agents.";
-  return "Add your legacy provider key in Settings, or a Modal API key, endpoint and model.";
+  if (usesModal(s) && !modalConfig(s).ready) return "Add the Modal endpoint URL and model name in Settings. The Modal API key replaces legacy provider.";
+  return "Add a Modal API key, endpoint URL and model name in Settings. That replaces the legacy provider key.";
 }
 
 /** "Agent" or "Modal", for the status lines. */
