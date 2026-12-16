@@ -8,6 +8,7 @@ public class MainActivity extends BridgeActivity {
 
     @Override public void onCreate(Bundle savedInstanceState) {
         registerPlugin(GlanceBrowserPlugin.class);
+        registerPlugin(GlanceCameraPlugin.class);
         registerPlugin(GlanceOverlayPlugin.class);
         super.onCreate(savedInstanceState);
     }

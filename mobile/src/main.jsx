@@ -6,11 +6,13 @@ import { httpsUrl, pageScript, runAgent } from './agent.js';
 import { createAgentCore } from './agent-core.js';
 import { headFocus } from './head-focus.js';
 import { confirmAction, overlayFocusAt, preBlinkAction } from './overlay-selection.js';
+import { cameraErrorMessage } from './camera-errors.js';
 import './style.css';
 
 // Only the local app shell has this bridge. The separate browser view has none.
 const Browser = registerPlugin('GlanceBrowser');
 const AndroidOverlay = registerPlugin('GlanceOverlay');
+const AndroidCamera = registerPlugin('GlanceCamera');
 const localAsset = (path) => new URL(path, document.baseURI).href;
 globalThis.__REACT_GAZE_ASSETS__ = { wasm: localAsset('mediapipe/wasm'), faceModel: localAsset('mediapipe/face_landmarker.task') };
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -43,6 +45,7 @@ function App() {
   const [pending, setPending] = useState(null);
   const [cal, setCal] = useState(false);
   const [startCal, setStartCal] = useState(false);
+  const [cameraIssue, setCameraIssue] = useState('');
   const [armed, setArmed] = useState(null);
   const [looking, setLooking] = useState(null);
   const [overlayPermissions, setOverlayPermissions] = useState(null);
@@ -64,6 +67,7 @@ function App() {
   }, []);
   const overlayFocus = useRef({ active: false, packageName: null, pendingPackage: null });
   const overlayLifecycle = useRef({ active: false, calibrated: false });
+  const permissionPending = useRef(false);
   overlayFocus.current = { active: android && overlayActive, packageName: overlayTarget?.packageName ?? null, pendingPackage: overlayPending };
   const onGaze = useCallback(({ fx, fy, head }) => {
     if (!gazeActive.current) { picks.current = []; headState.current.anchor = null; return; }
@@ -127,10 +131,13 @@ function App() {
   }, [android, updateHeadState]);
   useEffect(() => {
     if (startCal && gaze.status === 'ready') { setStartCal(false); setCal(true); }
-    if (startCal && gaze.status === 'error') { setStartCal(false); setStatus(gaze.error?.message || 'Could not start the camera.'); }
+    if (startCal && gaze.status === 'error') { setStartCal(false); setCameraIssue(cameraErrorMessage(gaze.error)); }
   }, [startCal, gaze.status, gaze.error]);
   useEffect(() => {
     const suspend = (keepCamera = false) => {
+      // Android's permission dialog can temporarily hide the activity while
+      // camera access is being requested; do not cancel the setup it belongs to.
+      if (permissionPending.current) return;
       controller.current?.abort();
       coreRef.current?.cancel();
       pendingRef.current?.resolve(null); pendingRef.current = null; setPending(null); setCal(false); setStartCal(false);
@@ -148,6 +155,29 @@ function App() {
       controller.current?.abort(); coreRef.current?.cancel(); pendingRef.current?.resolve(null); pendingRef.current = null; gaze.stop();
     };
   }, [native, android, refreshOverlayPermissions, gaze.stop]);
+
+  const startCameraForCalibration = async () => {
+    setCameraIssue('');
+    if (android) {
+      permissionPending.current = true;
+      try {
+        const permission = await AndroidCamera.request();
+        if (!permission.granted) {
+          setCameraIssue('Camera access was not allowed. Allow Camera for Glance in Android app settings, then try again.');
+          return;
+        }
+      } catch {
+        setCameraIssue('Android could not request camera access. Check app settings and try again.');
+        return;
+      } finally { permissionPending.current = false; }
+      if (document.hidden) {
+        setCameraIssue('Return to Glance, then start eye tracking again.');
+        return;
+      }
+    }
+    setStartCal(true);
+    await gaze.start();
+  };
 
   const placeBrowser = useCallback(async () => {
     if (!native || !slot.current) return;
@@ -381,7 +411,8 @@ function App() {
     <div className="browser" ref={slot} aria-label="In-app browser">{!native && <p>Mobile browser preview</p>}</div>
     <div className="message" role="status"><strong>{pending ? pending.question : status}</strong><span>{gaze.calibrated ? `Look at a tile; hold either eye for ${blinkMs} ms and release, twice to choose.` : 'Start eye tracking or tap a tile.'}</span></div>
     <div className="grid">{actions.map(({ id, label }) => <button key={id} data-gaze-action={id} className={'tile' + (looking === id ? ' looking' : '') + (armed === id ? ' armed' : '')} onClick={() => tapControl(id)}>{label}{armed === id && <small>Blink again to confirm</small>}</button>)}</div>
-    <footer><button className="plain" onClick={() => { if (gaze.status === 'idle' || gaze.status === 'error') { setStartCal(true); void gaze.start(); } else setCal(true); }} disabled={gaze.status === 'loading'}>{gaze.status === 'loading' ? 'Starting camera…' : gaze.status === 'idle' || gaze.status === 'error' ? 'Start eye tracking' : 'Calibrate eyes'}</button>{gaze.status !== 'idle' && <button className="plain" onClick={() => { gaze.stop(); setCal(false); setStartCal(false); }}>Stop camera</button>}</footer>
+    {cameraIssue && <div role="alert" className="camera-error">{cameraIssue} {android && <button className="plain" onClick={() => void AndroidCamera.openSettings()}>Open app settings</button>}</div>}
+    <footer><button className="plain" onClick={() => { if (gaze.status === 'idle' || gaze.status === 'error') void startCameraForCalibration(); else setCal(true); }} disabled={gaze.status === 'loading'}>{gaze.status === 'loading' ? 'Starting camera…' : gaze.status === 'idle' || gaze.status === 'error' ? 'Start eye tracking' : 'Calibrate eyes'}</button>{gaze.status !== 'idle' && <button className="plain" onClick={() => { gaze.stop(); setCal(false); setStartCal(false); }}>Stop camera</button>}</footer>
     {settings && <div className="sheet" role="dialog" aria-modal="true" aria-label="Task and settings"><div className="sheet-head"><h1>Ask Glance</h1><button className="plain" onClick={() => setSettings(false)}>Close</button></div>
       <p>Start a task to share the current website address and screenshots with the model provider. Screenshots may contain private information. The camera stays on this device.</p>
       <label>Task<textarea rows="3" value={task} onChange={(e) => setTask(e.target.value)} placeholder="What would you like to do?" /></label>
