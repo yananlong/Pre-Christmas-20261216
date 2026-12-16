@@ -103,26 +103,29 @@ public final class GlanceOverlayService extends Service {
     }
 
     /**
-     * Show at most four workflow choices (plus Pause and Stop) for the approved app. Must run on
+     * Show at most four workflow choices (and no other tiles) for the approved app. Must run on
      * the main thread. An empty list restores the generic controls.
      */
     static boolean setWorkflowChoices(List<GlanceNodePolicy.Choice> choices, String expectedPackage) {
         GlanceOverlayService service = instance;
         if (service == null || choices == null || choices.size() > GlanceNodePolicy.MAX_CHOICES ||
                 Looper.myLooper() != service.main.getLooper() || !isApprovedTarget(expectedPackage)) return false;
+        // Never more than four on-screen choices: show only the workflow's choices (the Stop action
+        // stays in the session notification) and pause gaze scrolling while they are visible.
         List<Tile> next = new ArrayList<>();
         if (choices.isEmpty()) {
-            next = genericControls();
+            next = browsingControls();
         } else {
             for (GlanceNodePolicy.Choice choice : choices) next.add(new Tile(choice.id, choice.label));
-            next.add(new Tile("pause", "Pause"));
-            next.add(new Tile("stop", "Stop"));
         }
+        service.choosing = !choices.isEmpty();
         service.tiles = next;
         service.lookingId = null;
         service.armedId = null;
         service.touchConfirmation.clear();
-        service.statusMessage = choices.isEmpty() ? null : "Choose an option. Tap the same tile twice to confirm.";
+        service.statusMessage = choices.isEmpty()
+                ? "Look at top or bottom centre to scroll. Return to centre before repeating."
+                : "Choose an option. Scrolling is paused. Tap the same tile twice to confirm.";
         service.renderAll();
         return true;
     }
