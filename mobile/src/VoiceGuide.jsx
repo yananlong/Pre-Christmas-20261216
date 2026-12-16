@@ -51,5 +51,5 @@ export function VoiceGuideWidget({ guide, onError }) {
       .catch((error) => { onError?.(error.message); throw error; });
   }, [ready, onError]);
   if (!ready) return null;
-  return <fish-agent ref={ref} agent-name="Glance guide" position="bottom-left" />;
+  return <fish-agent ref={ref} agent-name="Wink Wink, Nudge Nudge guide" position="bottom-left" />;
 }
