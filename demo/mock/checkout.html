@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>ShopDemo: Checkout</title><link rel="stylesheet" href="style.css"></head>
+<body>
+<nav class="top"><a class="logo" href="index.html">shop<b>demo</b></a></nav>
+<main class="cart">
+  <section id="review">
+    <h1>Review your order</h1>
+    <p><b>Delivering to</b> Alex Example, 1 Demo Street, London</p>
+    <p><b>Payment</b> Visa ending 4242</p>
+    <div class="line"><div class="img sm">🥾</div><div><b>Trailrunner Waterproof Hiking Boots</b><p class="green">Arrives tomorrow</p></div><div class="price">£64.99</div></div>
+  </section>
+  <aside class="buybox" id="box">
+    <button class="btn yellow" id="placeOrder" onclick="done()">Place your order</button>
+    <p>Order total: <b>£64.99</b></p>
+    <a href="cart.html" class="small">Change items</a>
+  </aside>
+</main>
+<script>
+function done(){
+  localStorage.cart = 0;
+  document.querySelector('main').innerHTML = '<section class="ok"><h1>✅ Order placed, thank you!</h1><p>Your boots arrive tomorrow.</p><a href="index.html">Keep shopping</a></section>';
+}
+</script>
+</body></html>

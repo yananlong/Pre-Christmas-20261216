@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Glance simulator</title>
+<style>
+  :root {
+    --bg: #E8E8EA; --chrome: #F1F1F3; --line: #D4D4D8; --ink: #111113; --mute: #6B6B73;
+    --font: "Hyperlegible Sans", system-ui, sans-serif;
+  }
+  @font-face { font-family: "Hyperlegible Sans"; src: url("/fonts/HyperlegibleSans-Regular.woff2") format("woff2"); font-weight: 400; }
+  @font-face { font-family: "Hyperlegible Sans"; src: url("/fonts/HyperlegibleSans-Bold.woff2") format("woff2"); font-weight: 700; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); font: 14px/1.4 var(--font); }
+  body { display: grid; grid-template-rows: auto 1fr; }
+
+  /* Simulator controls: not part of Glance, only stand-ins for the camera. */
+  .sim { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 22px; padding: 10px 16px; background: #111113; color: #fff; }
+  .sim b { font-weight: 700; }
+  .sim .group { display: flex; align-items: center; gap: 6px; }
+  .sim .label { color: #A1A1AA; margin-right: 2px; }
+  .sim button { font: inherit; color: #fff; background: transparent; border: 1px solid #3F3F46; border-radius: 6px; padding: 4px 10px; cursor: pointer; }
+  .sim button[aria-pressed="true"] { background: #fff; color: #111113; border-color: #fff; }
+  .sim button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+  .sim .keys { margin-left: auto; color: #D4D4D8; }
+  .sim .eyes { display: inline-block; min-width: 9.5em; padding: 3px 8px; border-radius: 6px; background: #27272A; text-align: center; }
+  .sim .eyes[data-closed] { background: #fff; color: #111113; }
+
+  /* Fake Chrome window: page on the left, side panel on the right. */
+  .window { display: grid; grid-template-columns: 1fr 400px; min-height: 0; margin: 14px; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: #fff; box-shadow: 0 10px 40px rgba(0,0,0,.12); }
+  .browser { display: grid; grid-template-rows: auto 1fr; min-width: 0; }
+  .bar { display: flex; align-items: center; gap: 10px; padding: 8px 12px; background: var(--chrome); border-bottom: 1px solid var(--line); }
+  .dots { display: flex; gap: 6px; } .dots i { width: 11px; height: 11px; border-radius: 50%; background: #D4D4D8; }
+  .url { flex: 1; padding: 5px 12px; border-radius: 999px; background: #fff; border: 1px solid var(--line); color: var(--mute); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  iframe { border: 0; width: 100%; height: 100%; display: block; background: #fff; }
+  .side { display: grid; grid-template-rows: auto 1fr; border-left: 1px solid var(--line); min-width: 0; }
+  .side-head { display: flex; align-items: center; justify-content: space-between; padding: 8px 12px; background: var(--chrome); border-bottom: 1px solid var(--line); color: var(--mute); }
+</style>
+</head>
+<body>
+  <div class="sim" role="toolbar" aria-label="Simulator controls">
+    <span><b>Simulator</b></span>
+    <div class="group" data-k="distance"><span class="label">Face</span>
+      <button data-v="no-face">Not visible</button><button data-v="too-close">Too close</button><button data-v="in-range">Just right</button><button data-v="too-far">Too far</button>
+    </div>
+    <div class="group" data-k="calQuality"><span class="label">Calibration comes out</span>
+      <button data-v="good">Good</button><button data-v="ok">OK</button><button data-v="poor">Poor</button>
+    </div>
+    <div class="group" data-k="startUrl"><span class="label">Tab</span>
+      <button data-v="chrome://newtab/">New tab</button><button data-v="https://en.wikipedia.org/wiki/Lisbon">Wikipedia</button>
+    </div>
+    <div class="group"><button id="restart">Start over</button></div>
+    <span class="keys">Mouse over the page is where you look. Hold Space to close your eyes. <span class="eyes" id="eyes">Eyes open</span></span>
+  </div>
+
+  <div class="window">
+    <div class="browser">
+      <div class="bar"><span class="dots"><i></i><i></i><i></i></span><span class="url" id="url"></span></div>
+      <iframe id="page" title="Web page"></iframe>
+    </div>
+    <div class="side">
+      <div class="side-head"><span>Glance</span><span aria-hidden="true">×</span></div>
+      <iframe id="panel" title="Glance side panel"></iframe>
+    </div>
+  </div>
+
+<script>
+(() => {
+  // ---- state -------------------------------------------------------------------------------------
+  const KEY = "glance-sim";
+  const load = () => { try { return JSON.parse(localStorage.getItem(KEY) || "{}"); } catch { return {}; } };
+  const saved = load();
+  const persist = () => { try { localStorage.setItem(KEY, JSON.stringify({ storage: data, distance: sim.distance, calQuality: sim.calQuality, startUrl: sim.startUrl })); } catch {} };
+  let data = saved.storage || {};
+  let url = saved.startUrl || "chrome://newtab/";
+  const pageEl = document.getElementById("page"), panelEl = document.getElementById("panel");
+  const scriptable = (u) => /^(https?|file):/.test(u);
+
+  const sim = window.__sim = {
+    mouse: null, space: false,
+    distance: saved.distance || "in-range",
+    calQuality: saved.calQuality || "good",
+    startUrl: url,
+    panelHooks: null,
+    tab: () => ({ id: 1, windowId: 1, active: true, url, title: scriptable(url) ? "Lisbon - Wikipedia" : "New Tab", status: "complete" }),
+    store: {
+      get: (keys) => {
+        const ks = keys == null ? Object.keys(data) : Array.isArray(keys) ? keys : typeof keys === "string" ? [keys] : Object.keys(keys);
+        return Object.fromEntries(ks.filter((k) => k in data).map((k) => [k, data[k]]));
+      },
+      set: (o) => {
+        const changes = Object.fromEntries(Object.entries(o).map(([k, v]) => [k, { oldValue: data[k], newValue: v }]));
+        data = { ...data, ...o }; persist();
+        sim.panelHooks?.onStore.s.forEach((f) => f(changes, "local"));
+      },
+    },
+    // Panel → page, like chrome.tabs.sendMessage: rejects when nothing on the page is listening.
+    toPage: (msg) => new Promise((res, rej) => {
+      const w = pageEl.contentWindow;
+      if (!w || !w.__simDeliver) return rej(new Error("Could not establish connection. Receiving end does not exist."));
+      w.__simDeliver(msg, res);
+    }),
+    // Page → panel, like chrome.runtime.sendMessage from a content script.
+    toPanel: async (msg) => { sim.panelHooks?.onMsg.s.forEach((f) => f(msg, { tab: sim.tab() }, () => {})); },
+    connect: (name) => {
+      const w = pageEl.contentWindow;
+      const drop = w && w.__simConnect ? w.__simConnect(name) : () => {};
+      return { name, disconnect: drop, postMessage() {}, onMessage: { addListener() {} }, onDisconnect: { addListener() {} } };
+    },
+    navigate: async (to) => {
+      // Every site opens the same saved page here; only the address changes.
+      if (/permission\.html$/.test(to)) return sim.tab();
+      url = /^https?:/.test(to) ? to : url;
+      loadPage();
+      return sim.tab();
+    },
+  };
+
+  // ---- page --------------------------------------------------------------------------------------
+  function loadPage() {
+    document.getElementById("url").textContent = url.replace(/^https:\/\//, "");
+    if (scriptable(url)) { pageEl.removeAttribute("srcdoc"); pageEl.src = "page.html?" + Date.now(); }
+    else pageEl.srcdoc = `<body style="margin:0;height:100vh;display:grid;place-items:center;background:#fff;font:15px system-ui;color:#9a9aa0">New Tab</body>`;
+  }
+  pageEl.addEventListener("load", () => {
+    hook(pageEl.contentWindow);
+    sim.panelHooks?.onUpd.s.forEach((f) => f(1, { status: "complete", url }, sim.tab()));
+  });
+  panelEl.addEventListener("load", () => hook(panelEl.contentWindow));
+
+  // ---- inputs: mouse = gaze, Space = eyelids -----------------------------------------------------
+  const eyes = document.getElementById("eyes");
+  const setSpace = (v) => { sim.space = v; eyes.toggleAttribute("data-closed", v); eyes.textContent = v ? "Eyes closed" : "Eyes open"; };
+  const typing = (e) => /^(INPUT|TEXTAREA|SELECT)$/.test(e.target?.tagName) || e.target?.isContentEditable;
+  function hook(w) {
+    if (!w) return;
+    const onKey = (down) => (e) => {
+      if (e.code !== "Space" || typing(e)) return;
+      e.preventDefault(); e.stopPropagation();
+      if (!e.repeat) setSpace(down);
+    };
+    w.addEventListener("keydown", onKey(true), true);
+    w.addEventListener("keyup", onKey(false), true);
+    w.addEventListener("blur", () => setSpace(false));
+    if (w === pageEl.contentWindow) {
+      w.addEventListener("mousemove", (e) => { sim.mouse = { x: e.clientX / w.innerWidth, y: e.clientY / w.innerHeight }; });
+      w.document.documentElement.addEventListener("mouseleave", () => { sim.mouse = null; });
+    }
+  }
+  hook(window);
+
+  // ---- controls ----------------------------------------------------------------------------------
+  document.querySelectorAll(".group[data-k]").forEach((g) => {
+    const k = g.dataset.k;
+    const paint = () => g.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.v === sim[k])));
+    g.addEventListener("click", (e) => {
+      const b = e.target.closest("button"); if (!b) return;
+      sim[k] = b.dataset.v; paint(); persist();
+      if (k === "startUrl") { url = sim.startUrl; loadPage(); sim.panelHooks?.onAct.s.forEach((f) => f({ tabId: 1 })); }
+    });
+    paint();
+  });
+  document.getElementById("restart").addEventListener("click", () => {
+    data = {}; url = sim.startUrl; persist();
+    loadPage(); panelEl.src = "panel.html?" + Date.now();
+  });
+
+  loadPage();
+  panelEl.src = "panel.html";
+})();
+</script>
+</body>
+</html>

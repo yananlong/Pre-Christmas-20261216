@@ -1,0 +1,17 @@
+{
+  "manifest_version": 3,
+  "name": "GazeShop – eye-controlled shopping",
+  "version": "0.1.0",
+  "description": "Scans the page with YOLO, predicts likely actions as big tiles you select with your eyes, then performs them.",
+  "permissions": ["activeTab", "tabs", "scripting", "storage", "debugger"],
+  "host_permissions": ["<all_urls>", "http://127.0.0.1:8765/*"],
+  "background": { "service_worker": "background.js" },
+  "action": { "default_title": "Toggle GazeShop" },
+  "content_scripts": [
+    {
+      "matches": ["*://*.amazon.com/*", "*://*.amazon.co.uk/*", "*://*.amazon.de/*", "http://127.0.0.1:8765/mock/*"],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }
+  ]
+}

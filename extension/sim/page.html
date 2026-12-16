@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Lisbon - Wikipedia</title>
+    <style>html, body { margin: 0; background: #fff; } img { display: block; width: 100%; }</style>
+    <script>
+      // The web page side: the real overlay (content.js) runs here, with chrome.runtime simulated.
+      (() => {
+        const P = window.parent.__sim;
+        const L = [], C = [];
+        window.chrome = {
+          runtime: {
+            onMessage: { addListener: (f) => L.push(f), removeListener: () => {} },
+            onConnect: { addListener: (f) => C.push(f) },
+            sendMessage: async (m) => P.toPanel(m),
+            getURL: (x) => "/" + x,
+          },
+        };
+        // Panel → page. Resolves with the reply, like chrome.tabs.sendMessage.
+        window.__simDeliver = (msg, res) => {
+          let wait = false, done = false;
+          const reply = (v) => { if (!done) { done = true; res(v); } };
+          for (const f of L) if (f(msg, {}, reply) === true) wait = true;
+          if (!wait && !done) res(undefined);
+        };
+        window.__simConnect = (name) => {
+          const gone = new Set();
+          const port = { name, onDisconnect: { addListener: (f) => gone.add(f) }, onMessage: { addListener() {} }, postMessage() {}, disconnect() {} };
+          C.forEach((f) => f(port));
+          return () => gone.forEach((f) => f());
+        };
+      })();
+    </script>
+  </head>
+  <body>
+    <img src="./wiki.png" alt="" />
+    <script src="/content.js"></script>
+  </body>
+</html>

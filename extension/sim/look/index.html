@@ -1,0 +1,14 @@
+<!doctype html>
+<!-- Look preview: try the gaze grid's colours, layouts and selection feel without a camera.
+     Arrow keys move where you look, Enter closes your eyes and picks. -->
+<html><head><meta charset="utf-8"><title>Glance preview</title><style>@font-face{font-family:"Hyperlegible Sans";src:url("../../fonts/HyperlegibleSans-Regular.woff2")}body{margin:0;font:13px "Hyperlegible Sans",system-ui;background:#fff;color:#171717}.bar{display:flex;gap:6px;padding:10px 12px;flex-wrap:wrap;align-items:center;border-bottom:1px solid #EBEBEB}.bar b{margin-right:6px}.sep{width:1px;height:20px;background:#EBEBEB;margin:0 6px}button{font:inherit;padding:5px 10px;border:1px solid #EBEBEB;border-radius:6px;background:#fff;cursor:pointer}button.on{background:#000;color:#fff;border-color:#000}iframe{width:100%;height:calc(100vh - 52px);border:0;display:block}</style></head><body>
+<div class="bar"><b>Style</b><span id="sk"></span><span class="sep"></span><b>Colour</b><span id="cols"></span><span class="sep"></span><b>Grid</b><span id="ns"></span><span class="sep"></span><b>State</b><span id="st"></span></div><iframe id="f"></iframe>
+<script>
+const SETS=[['pixelarticons','Pixelarticons'],['memory','Memory'],['glyphs-poly','Glyphs Poly'],['icon-park-twotone','IconPark'],['streamline-freehand','Freehand'],['solar','Solar'],['mingcute','MingCute'],['emoji','Emoji (before)']];
+const STATES=[['try','Try it'],['fill','Fill'],['look','Look'],['picked','Selected'],['confirm','Confirm']];let skin='glass',look='29A383',set='emoji',st='try',n='3x3';
+// The page needs keyboard focus for the arrows, Enter and Space, so hand it over after every reload.
+document.getElementById('f').onload=()=>document.getElementById('f').contentWindow.focus();
+const go=()=>{document.getElementById('f').src=`page.html?set=${set}&skin=${skin}&look=${look}&shape=${n}&s=${st}`;document.querySelectorAll('button').forEach(b=>b.classList.toggle('on',(b.dataset.g==='skin'&&b.dataset.v===skin)||(b.dataset.g==='look'&&b.dataset.v===look)||(b.dataset.g==='st'&&b.dataset.v===st)||(b.dataset.g==='n'&&b.dataset.v===n)))};
+const add=(el,v,t,fn)=>{const b=document.createElement('button');b.textContent=t;b.dataset.v=v;b.dataset.g={sk:'skin',cols:'look',st:'st',ns:'n'}[el];b.onclick=()=>{fn(v);go()};document.getElementById(el).appendChild(b)};
+[['glass','Glass'],['cards','Cards']].forEach(([v,t])=>add('sk',v,t,x=>skin=x));[['29A383','Jade'],['12A594','Teal'],['46A758','Grass'],['0090FF','Blue'],['D6409F','Pink'],['E54D2E','Tomato']].forEach(([v,t])=>add('cols',v,t,x=>look=x));[['3x3','3×3'],['2x2','2×2'],['2x1','Left / right'],['1x2','Top / bottom'],['1x1','1×1']].forEach(([v,t])=>add('ns',v,t,x=>n=x));STATES.forEach(([v,t])=>add('st',v,t,x=>st=x));go();
+</script></body></html>

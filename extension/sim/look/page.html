@@ -1,0 +1,11 @@
+<!doctype html>
+<!-- The page side of the look preview: the real overlay (dist/content.js) with chrome.runtime stubbed.
+     states.js drives it. Open /sim/look/ after npm run build:sim. -->
+<html><head><meta charset="utf-8"><style>html,body{margin:0;background:#fff}img{display:block;width:100%}</style></head><body>
+<img src="../wiki.png">
+<script>
+let L=[];window.chrome={runtime:{onMessage:{addListener:f=>L.push(f)},onConnect:{addListener(){}},sendMessage:()=>Promise.resolve(),getURL:x=>'../../'+x}};
+const _a=Element.prototype.attachShadow;Element.prototype.attachShadow=function(o){return _a.call(this,{...o,mode:'open'})};
+window.send=m=>L.forEach(f=>f({glance:true,...m},{},()=>{}));
+window.hideGaze=()=>{const r=[...document.querySelectorAll('*')].find(e=>e.shadowRoot)?.shadowRoot;const st=document.createElement('style');st.textContent='.gaze-point{display:none!important}';r&&r.appendChild(st)};
+</script><script src="../../content.js"></script><script src="states.js"></script><script>const s=new URLSearchParams(location.search).get("s")||"try";if(s)setTimeout(()=>{const v=new URLSearchParams(location.search).get("p");v!=null?ST.fillAt(+v):ST[s]();if(s!=="try")hideGaze()},300)</script></body></html>

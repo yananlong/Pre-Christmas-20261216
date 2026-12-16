@@ -1,0 +1,36 @@
+/* Demo shell only: the stand-in booking page behind the overlay, and the operator panel. */
+html, body, #root { height: 100%; margin: 0; }
+body { overflow: hidden; background: #F2EFE8; font-family: "Inclusive Sans", system-ui, sans-serif; color: #141414; -webkit-font-smoothing: antialiased; }
+
+.page { position: fixed; inset: 0; font-size: 1.3vw; }
+.page *, .op-panel * { box-sizing: border-box; }
+.page-bar { height: 4.6vw; background: #F8F6F1; color: #141414; border-bottom: 1px solid rgba(20,20,20,.14); display: flex; align-items: center; gap: 2.6vw; padding: 0 3vw; }
+.page-bar b { font-size: 1.7vw; font-weight: 700; margin-right: auto; }
+.page-main { display: grid; grid-template-columns: 1.55fr 1fr; gap: 2.4vw; padding: 3vw 9vw; align-items: start; }
+.page-card { background: #F8F6F1; border: 1px solid rgba(20,20,20,.14); border-radius: 1vw; padding: 2.2vw; }
+.page-card h3 { margin: 0 0 1.4vw; font-size: 2vw; font-weight: 700; }
+.page-field { margin-bottom: 1.3vw; }
+.page-field span { display: block; font-weight: 600; margin-bottom: .4vw; }
+.page-field i { display: block; height: 3.4vw; border: 2px solid rgba(20,20,20,.28); border-radius: .6vw; padding: .9vw 1vw; font-style: normal; color: #3F3C38; }
+.page-field i.err { border-color: #c0352b; }
+.page-field em { display: block; font-style: normal; color: #c0352b; margin-top: .3vw; font-size: 1.1vw; }
+.page-cta { display: inline-block; background: #141414; color: #F2EFE8; font-weight: 600; border-radius: .6vw; padding: .9vw 2vw; }
+.page-sum p { margin: 0 0 .8vw; display: flex; justify-content: space-between; gap: 1vw; }
+.page-sum p span { color: #3F3C38; }
+
+/* Operator panel (key D). Sits above the overlay; it is for the person helping, not a gaze target. */
+.op-panel {
+  position: fixed; right: 16px; top: calc(11% + 12px); z-index: 2147483100; width: min(340px, 40vw);
+  background: rgb(20 20 20 / .93); color: #f2efe8; border-radius: 14px; padding: 14px 16px;
+  font: 13px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+.op-panel b { color: #b2e3c3; font-weight: 500; }
+.op-panel button {
+  margin-top: 10px; width: 100%; padding: 9px 12px; border-radius: 9px; border: 1px solid #f2efe8; cursor: pointer;
+  background: #f2efe8; color: #141414; font: 600 14px/1.2 "Inclusive Sans", system-ui, sans-serif;
+}
+.op-panel button:disabled { opacity: .6; cursor: progress; }
+.op-panel button:focus-visible { outline: 2px solid #b2e3c3; outline-offset: 2px; }
+.op-panel-keys { margin-top: 8px; opacity: .75; }
+.op-panel-err { color: #f7b0a6; }
+.op-panel ol { margin: 8px 0 0; padding: 8px 0 0 18px; border-top: 1px solid rgb(255 255 255 / .14); }

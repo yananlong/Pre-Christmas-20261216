@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ShopDemo: Trailrunner Waterproof Hiking Boots</title>
+<link rel="stylesheet" href="style.css"></head>
+<body>
+<nav class="top">
+  <a class="logo" href="index.html">shop<b>demo</b></a>
+  <form class="search" onsubmit="return false"><input id="twotabsearchtextbox" name="field-keywords" placeholder="Search ShopDemo" aria-label="Search ShopDemo"><button aria-label="Go">🔍</button></form>
+  <a href="#" id="nav-link-accountList">Hello, sign in<br><b>Account &amp; Lists</b></a>
+  <a href="cart.html" id="nav-cart">🛒 <b>Cart</b> <span id="cart-count">0</span></a>
+</nav>
+<main class="product">
+  <div class="gallery"><div class="img">🥾</div></div>
+  <section class="info">
+    <h1 id="productTitle">Trailrunner Men's Waterproof Hiking Boots, Lightweight Breathable Ankle Support</h1>
+    <a id="acrCustomerReviewLink" href="#customerReviews">★★★★☆ <span id="acrCustomerReviewText">4,532 ratings</span></a>
+    <hr>
+    <div class="price">£64.99 <small>RRP £89.99</small></div>
+    <p>Colour: <b id="colourName">Brown</b></p>
+    <div class="swatches">
+      <button class="sw" aria-label="Colour Brown" onclick="setColour('Brown')">Brown</button>
+      <button class="sw" aria-label="Colour Black" onclick="setColour('Black')">Black</button>
+      <button class="sw" aria-label="Colour Grey" onclick="setColour('Grey')">Grey</button>
+    </div>
+    <label>Size: <select id="native_dropdown_selected_size_name" name="size" aria-label="Size">
+      <option>Select size</option><option>UK 7</option><option>UK 8</option><option>UK 9</option><option>UK 10</option><option>UK 11</option>
+    </select></label>
+    <ul>
+      <li>Waterproof membrane keeps feet dry in heavy rain</li>
+      <li>Vibram-style rubber sole for grip on wet rock</li>
+      <li>Padded collar and tongue for all-day comfort</li>
+    </ul>
+  </section>
+  <aside class="buybox">
+    <div class="price">£64.99</div>
+    <p class="green">FREE delivery <b>Tomorrow</b>. Order within 3 hrs.</p>
+    <p class="green big">In stock</p>
+    <label>Quantity: <select id="quantity" name="quantity" aria-label="Quantity"><option>1</option><option>2</option><option>3</option></select></label>
+    <button id="add-to-cart-button" class="btn yellow" onclick="addToCart()">Add to Cart</button>
+    <button id="buy-now-button" class="btn orange" onclick="location.href='checkout.html'">Buy Now</button>
+    <a href="#" class="small">Add to List</a>
+    <a href="#" class="small">Returns: FREE 30-day refund/replacement</a>
+  </aside>
+</main>
+<section id="customerReviews" class="reviews">
+  <h2>Customer reviews</h2>
+  <p class="stars">★★★★☆ 4.3 out of 5 · 4,532 global ratings</p>
+  <article><b>Sam R.</b> ★★★★★<p>Wore them on a wet weekend in the Peak District. Bone dry. Comfy straight out of the box.</p></article>
+  <article><b>Priya K.</b> ★★★★☆<p>Great boots, size up half a size if you wear thick socks.</p></article>
+  <article><b>Tom H.</b> ★★★☆☆<p>Grip is good but the laces came loose a lot.</p></article>
+  <a href="#" id="see-all-reviews">See all reviews</a>
+</section>
+<script>
+  function setColour(c){ document.getElementById('colourName').textContent = c; }
+  function addToCart(){
+    const n = +(localStorage.cart || 0) + 1; localStorage.cart = n;
+    location.href = 'cart.html';
+  }
+  document.getElementById('cart-count').textContent = localStorage.cart || 0;
+</script>
+</body></html>

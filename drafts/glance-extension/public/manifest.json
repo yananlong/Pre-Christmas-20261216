@@ -1,0 +1,28 @@
+{
+  "manifest_version": 3,
+  "name": "Glance",
+  "version": "0.1.0",
+  "description": "The Glance answer board over any website. Look to highlight, click (long blink) to choose, double-click (double blink) for commands.",
+  "permissions": ["activeTab", "tabs"],
+  "background": { "service_worker": "background.js" },
+  "action": { "default_title": "Show or hide the Glance board (Alt+G)" },
+  "commands": {
+    "toggle-glance": {
+      "suggested_key": { "default": "Alt+G" },
+      "description": "Show or hide the Glance board"
+    }
+  },
+  "content_scripts": [
+    {
+      "matches": ["<all_urls>"],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }
+  ],
+  "web_accessible_resources": [
+    {
+      "resources": ["web/*"],
+      "matches": ["<all_urls>"]
+    }
+  ]
+}

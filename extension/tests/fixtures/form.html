@@ -1,0 +1,11 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Hackathon sign-up</title>
+<style>body{font:18px system-ui;max-width:560px;margin:60px auto;padding:0 20px}label{display:block;margin:18px 0 6px;font-weight:600}input,select{font:inherit;padding:10px;width:100%;box-sizing:border-box}button{margin-top:24px;font:inherit;padding:12px 28px;background:#2563eb;color:#fff;border:0;border-radius:8px}#ok{display:none;color:green;font-size:26px;margin-top:20px}</style></head>
+<body><h1>London Hackathon sign-up</h1>
+<form id="f"><label for="name">Full name</label><input id="name" name="name" placeholder="Your name">
+<label for="email">Email</label><input id="email" name="email" type="email" placeholder="you@example.com">
+<label for="track">Track</label><select id="track"><option>Choose…</option><option>AI agents</option><option>Accessibility</option></select>
+<button type="submit">Submit application</button></form>
+<p id="ok">Thanks! Application received.</p>
+<script>document.getElementById('f').onsubmit=e=>{e.preventDefault();const n=document.getElementById('name').value,m=document.getElementById('email').value;document.getElementById('ok').textContent='Thanks '+n+' ('+m+')! Application received.';document.getElementById('ok').style.display='block';}</script>
+</body></html>

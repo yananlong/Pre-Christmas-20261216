@@ -1,0 +1,5 @@
+node_modules/
+out/
+
+# Trainline assets for the private parody site (font, photo). Local only, never pushed.
+public/strainline/

@@ -1,0 +1,13 @@
+{
+  "manifest_version": 3,
+  "name": "GazeAid",
+  "version": "0.1.0",
+  "description": "Vision, voice and friction detection to make booking flows easier to use.",
+  "permissions": ["storage", "activeTab", "tabs"],
+  "host_permissions": ["<all_urls>"],
+  "background": { "service_worker": "background.js" },
+  "action": { "default_title": "Toggle GazeAid" },
+  "content_scripts": [
+    { "matches": ["<all_urls>"], "js": ["content.js"], "run_at": "document_idle" }
+  ]
+}
