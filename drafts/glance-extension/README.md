@@ -1,6 +1,6 @@
-# Glance extension
+# Wink Wink, Nudge Nudge extension
 
-The Glance answer board — `<Overlay>` from the `glance-ui` design system (`packages/glance-ui`) — floating over
+The Wink Wink, Nudge Nudge answer board — `<Overlay>` from the `glance-ui` design system (`packages/glance-ui`) — floating over
 any website, as a Chrome extension (Manifest V3). The page stays visible behind the frosted tiles.
 
 ## Install

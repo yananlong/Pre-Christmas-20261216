@@ -1,6 +1,6 @@
-# Glance voice guide (Fish Audio Voice Agents)
+# Wink Wink, Nudge Nudge voice guide (Fish Audio Voice Agents)
 
-A bilingual (English/French) voice agent that narrates Glance's intro and set-up, with a browser demo.
+A bilingual (English/French) voice agent that narrates the intro and set-up of Wink Wink, Nudge Nudge, with a browser demo.
 Follows the [Fish quickstart](https://docs.fish.audio/agents/quickstart.md). Needs Node 18+, no dependencies.
 
 ```bash

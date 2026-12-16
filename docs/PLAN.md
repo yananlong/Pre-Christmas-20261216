@@ -1,4 +1,4 @@
-# Glance — Build Plan
+# Wink Wink, Nudge Nudge — Build Plan
 
 > Hackathon prototype for legacy provider Agents hackathon. One polished, reliable happy path.
 > Owner/designer/reviewer: Claude (Opus). Implementers: Mistral Vibe workers via Orca.
@@ -79,9 +79,9 @@ package.json        npm workspaces: ["apps/*", "server"]; script `dev` runs serv
 | Tool | Args | Result | Who resolves |
 |---|---|---|---|
 | `tell_user` | `{message: string}` — one short plain-English sentence about what it is doing next | `{ok:true}` | server, immediately (also emits narration) |
-| `compose_with_user` | `{field_label: string, topics: string[] (2–4, drawn from page), facts: {order_number?, item?, order_date?, expected_delivery?, actual_delivery?, customer_name?, [k:string]: string}}` | `{status:"approved", text}` or `{status:"cancelled"}` | Glance UI (user) |
-| `ask_user_choice` | `{question: string, options: string[] (2–4)}` | `{choice: string}` or `{status:"cancelled"}` | Glance UI (user) |
-| `request_approval` | `{action: string, summary: string}` | `{approved: boolean}` | Glance UI (user) |
+| `compose_with_user` | `{field_label: string, topics: string[] (2–4, drawn from page), facts: {order_number?, item?, order_date?, expected_delivery?, actual_delivery?, customer_name?, [k:string]: string}}` | `{status:"approved", text}` or `{status:"cancelled"}` | Wink Wink, Nudge Nudge UI (user) |
+| `ask_user_choice` | `{question: string, options: string[] (2–4)}` | `{choice: string}` or `{status:"cancelled"}` | Wink Wink, Nudge Nudge UI (user) |
+| `request_approval` | `{action: string, summary: string}` | `{approved: boolean}` | Wink Wink, Nudge Nudge UI (user) |
 
 ### Agent instructions (server/src/agentPrompt.ts — coordinator owns wording)
 - You act for **Sam Taylor**, who has MND and controls the computer only with their eyes. Profile: name Sam Taylor, email sam.taylor@example.com, order number from the account page.
@@ -134,7 +134,7 @@ UI → server:
 ### Screen specs (1440×900 reference; scale with vw/vh)
 **Global frame:** top bar 72px: left = Back (when allowed), centre = step title, right = Stop (agent phases) / mode badge (Gaze ● / Mouse ○). Below the top bar, a full-bleed canvas. Small "agent mini-view" (240×150 screenshot thumbnail + status line) docked bottom-right during user phases, so Sam sees the agent is waiting.
 
-**1 / 7 / 9 — Agent working:** screenshot fills ~70% width, letterboxed on dark. Over it, the **Glance cursor**: 56px ring in accent colour with a soft trail, animating (300 ms ease) between `cursor` positions; on a click action, a ripple pulse. Right column (30%): narration as large text (32px), newest at top, previous lines fading to 40% opacity; humanised action line below it. Status pill: "Working on Kestrel Home…".
+**1 / 7 / 9 — Agent working:** screenshot fills ~70% width, letterboxed on dark. Over it, the **Wink Wink, Nudge Nudge cursor**: 56px ring in accent colour with a soft trail, animating (300 ms ease) between `cursor` positions; on a click action, a ripple pulse. Right column (30%): narration as large text (32px), newest at top, previous lines fading to 40% opacity; humanised action line below it. Status pill: "Working on Kestrel Home…".
 
 **2 — Feeling Map (hero):** full canvas. Continuous colour field (see §6) with a 6×4 grid of words. As gaze moves, the cell under it brightens and its word scales up to 56px; the word is also echoed large at the bottom "You're looking at: **Frustrated**". Dwell 1500 ms on the same cell → it locks: the cell pulses, the word flies to the top bar as a chip, advance to 3. Words in other cells stay 22–26px, 70% opacity. Axis labels in corners, small and quiet: "unpleasant ← → pleasant", "more energy ↑ / ↓ less energy".
 
@@ -214,7 +214,7 @@ Fictional homeware store. Deliberately cluttered but **deterministic** (same pop
 | T0 | Root scaffold: workspaces, `.env.example`, `shared/feelings.ts`, tokens.css, this doc | Coordinator | — |
 | T1 | Retailer site (§8) + local preview; Vercel deploy after user OK | Mistral | T0 |
 | T2 | Server: bridge, SSE protocol, mock agent, tool-result, stop, screenshot proxy, tts, compose+validator+template | Mistral | T0 |
-| T3 | Glance core: Vite app, fonts/tokens, gaze engine (WebGazer + EMA + mouse), `useDwell`, `<GazeTarget>`, calibration, debug overlay | Mistral | T0 |
+| T3 | Wink Wink, Nudge Nudge core: Vite app, fonts/tokens, gaze engine (WebGazer + EMA + mouse), `useDwell`, `<GazeTarget>`, calibration, debug overlay | Mistral | T0 |
 | T4 | H API spike → `docs/SPIKE.md` (tool wait timeout test, live_view embeddability, screenshot fetch, Models API chat) | Mistral | `.env` key |
 | T5 | Screens 2–6 + 8 + 10 from §5 | Mistral, Feeling Map polish by Coordinator | T3 |
 | T6 | Agent view (screens 1/7/9) + cursor animation + narration + flow state machine wiring to SSE | Mistral | T2, T3 |
@@ -224,7 +224,7 @@ Fictional homeware store. Deliberately cluttered but **deterministic** (same pop
 ---
 
 ## 10. Risks / open questions
-- **Tool-result wait timeout** undocumented — Sam's turn takes 60–120 s. Spike tests 3 min and 8 min waits. Fallback design: agent ends turn with an answer after reaching the form; Glance collects text; we resume via `POST /sessions/{id}/messages` (needs `idle_timeout_s`).
+- **Tool-result wait timeout** undocumented — Sam's turn takes 60–120 s. Spike tests 3 min and 8 min waits. Fallback design: agent ends turn with an answer after reaching the form; Wink Wink, Nudge Nudge collects text; we resume via `POST /sessions/{id}/messages` (needs `idle_timeout_s`).
 - **Live view embeddability** unknown → default to per-step screenshots (documented).
 - Agent may not reliably call `tell_user`; fallback narration = humanised `policy_event.content` / action names.
 - WebGazer accuracy on stage lighting — mouse fallback is the stage safety net; demo rehearsal decides.

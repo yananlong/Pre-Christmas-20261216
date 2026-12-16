@@ -28,7 +28,7 @@ export function isDeliverooPackage(packageName) {
 }
 
 const HUMAN_CHECKOUT_MESSAGE =
-  'Review the order, then place it yourself on the phone. Glance never places orders or authorises payment.';
+  'Review the order, then place it yourself on the phone. Wink Wink, Nudge Nudge never places orders or authorises payment.';
 
 /** Truncate once, at the single place choice lists are produced. */
 export function capChoices(choices) {
@@ -118,7 +118,7 @@ export function createDeliverooWorkflow({ adapter, now = () => Date.now(), patte
     const active = isDeliverooPackage(snap?.packageName);
     if (!active) {
       return { active: false, screen: null, choices: [], scroll: { up: false, down: false }, mode: state.mode,
-        headMotion: state.headMotion, hint: 'Glance only works in the Deliveroo app.' };
+        headMotion: state.headMotion, hint: 'Wink Wink, Nudge Nudge only works in the Deliveroo app.' };
     }
     if (state.screen !== info.screen) { state.screen = info.screen; state.focus = 0; state.pending = null; }
     const count = info.screen === Screen.ITEM ? info.options.length : info.items.length;
@@ -220,7 +220,7 @@ export function createDeliverooWorkflow({ adapter, now = () => Date.now(), patte
       if (event.direction !== 'next' && event.direction !== 'prev') return result('blocked', 'Unknown focus direction.');
       const { snap, error } = await snapshot();
       if (error) return result('blocked', error);
-      if (!isDeliverooPackage(snap.packageName)) return result('inactive', 'Glance only works in the Deliveroo app.');
+      if (!isDeliverooPackage(snap.packageName)) return result('inactive', 'Wink Wink, Nudge Nudge only works in the Deliveroo app.');
       const info = analyzeSnapshot(snap, patterns);
       const count = info.screen === Screen.ITEM ? info.options.length : info.items.length;
       state.screen = info.screen === state.screen ? state.screen : info.screen;
@@ -230,7 +230,7 @@ export function createDeliverooWorkflow({ adapter, now = () => Date.now(), patte
     }
     if (type === 'app-changed') {
       state.pending = null; state.presented = null; state.screen = null;
-      return result('blocked', 'App changed; Glance re-checks the foreground app before acting.');
+      return result('blocked', 'App changed; Wink Wink, Nudge Nudge re-checks the foreground app before acting.');
     }
 
     // Everything below acts on the device.
@@ -239,7 +239,7 @@ export function createDeliverooWorkflow({ adapter, now = () => Date.now(), patte
     try {
       const { snap, error } = await snapshot();
       if (error) return result('blocked', error);
-      if (!isDeliverooPackage(snap.packageName)) { state.pending = null; return result('inactive', 'Glance only works in the Deliveroo app.'); }
+      if (!isDeliverooPackage(snap.packageName)) { state.pending = null; return result('inactive', 'Wink Wink, Nudge Nudge only works in the Deliveroo app.'); }
       const info = analyzeSnapshot(snap, patterns);
       if (state.screen !== info.screen) { state.screen = info.screen; state.focus = 0; state.pending = null; }
 

@@ -52,7 +52,7 @@ export const TOOLS = [
 
 function systemPrompt({ profile }) {
   return [
-    "You are Glance, a browser agent working for a person who controls the computer with their eyes only. They picked a task; you carry it out on the web page in front of you, step by step, like a careful human.",
+    "You are Wink Wink, Nudge Nudge, a browser agent working for a person who controls the computer with their eyes only. They picked a task; you carry it out on the web page in front of you, step by step, like a careful human.",
     "Each turn you get a screenshot of the browser viewport. Call exactly one tool per turn. Coordinates are integers in [0, 1000] relative to the screenshot (0,0 = top-left, 1000,1000 = bottom-right). Aim at the centre of the element.",
     "Rules:",
     "- Do not rush. Before you act on a task that has open choices, gather the details first with ask_choice, one short question per turn: for example for a hotel ask about destination, dates, guests, budget, area and must-haves; for a message ask who and what tone; for a purchase ask size, colour or budget. Offer 2-4 likely options each time. Ask about 3 to 5 questions in total, skip anything the task, the profile or the page already answers, and never repeat a question. Then do the task using the answers. Skip questions only for trivial, fully specified tasks.",
@@ -123,7 +123,7 @@ export async function runAgent({ tabId, action, settings, signal, onEvent = () =
 
   try {
     await page.attach();
-    status(`Glance: ${action.title}`);
+    status(`Wink Wink, Nudge Nudge: ${action.title}`);
     for (let step = 1; step <= settings.maxSteps; step++) {
       if (signal.aborted || stoppedByUser) throw new DOMException("Stopped", "AbortError");
 

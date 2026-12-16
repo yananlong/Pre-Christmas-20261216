@@ -2,7 +2,7 @@
   "name": "glance-launch-video",
   "version": "0.1.0",
   "private": true,
-  "description": "Glance launch video v3: train and station help, Mac desktop, Granola-style motion",
+  "description": "Wink Wink, Nudge Nudge launch video v3: train and station help, Mac desktop, Granola-style motion",
   "scripts": {
     "dev": "remotion studio",
     "build": "remotion bundle",

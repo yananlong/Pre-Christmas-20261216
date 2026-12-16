@@ -467,12 +467,12 @@ function Main({ s, update }) {
       <div className="app">
         {newBuild && !running && !calibrating && (
           <div className="update-bar" role="status">
-            <span>A new version of Glance is ready.</span>
+            <span>A new version of Wink Wink, Nudge Nudge is ready.</span>
             <button className="btn small primary" onClick={updateNow}>Update now</button>
           </div>
         )}
         <header className="bar glass">
-          <span className="brand"><img src="icons/glance.svg" alt="" />Glance</span>
+          <span className="brand"><img src="icons/glance.svg" alt="" />Wink Wink, Nudge Nudge</span>
           {!tour && <span className={`chip ${gazeChip[0]}`}><span className="led" />{gazeChip[1]}</span>}
           <span className="sp" />
           <button className={`icon-btn ${s.muted ? "" : "on"}`} onClick={() => { if (!s.muted) stopSpeaking(); update({ muted: !s.muted }); }} aria-pressed={!s.muted} aria-label={s.muted ? "Unmute voice" : "Mute voice"} title={s.muted ? "Voice off" : "Voice on (Voxtral)"}>

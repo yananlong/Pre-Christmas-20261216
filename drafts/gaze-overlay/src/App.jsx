@@ -10,7 +10,7 @@ setSelectSound(playCellTone);
 /*
  * Demo shell: a stand-in booking page with <AnswerOverlay> on top, wired to react-gaze-tracker
  * (3 x 3 grid, long blink, short blinks) with a mouse fallback, operator keys and a status panel.
- * The board itself is <Overlay> from packages/glance-ui (the Glance design system).
+ * The board itself is <Overlay> from packages/glance-ui (the Wink Wink, Nudge Nudge design system).
  */
 
 const params = new URLSearchParams(location.search);

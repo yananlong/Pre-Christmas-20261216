@@ -18,8 +18,8 @@ import {
 // - The camera is the eye: it snaps from point to point in a few frames, rests there to take it in, and snaps on.
 //   No slow glides. It is back on the whole screen before the eyes close.
 // - The opening shows how much a mouse does: a pointer clicks fast through the site.
-// - When Glance clicks and types, the parts of the page lift out of it and the agent cursor works through them.
-// - Glance's eye rides along at the bottom as a dark pill: it blinks when the person blinks and looks where they look.
+// - When Wink Wink, Nudge Nudge clicks and types, the parts of the page lift out of it and the agent cursor works through them.
+// - the app's eye rides along at the bottom as a dark pill: it blinks when the person blinks and looks where they look.
 
 const WIN = { x: 150, y: 62, w: 1620, h: 870 };
 const PAGE = { x: 150, y: 150, w: 1620, h: 782 };
@@ -89,7 +89,7 @@ const F = (() => {
   // One note, retyped line by line (select all, type over). A note only closes when Chrome has something to show next.
   note([
     "Over 15 million people live with a spinal cord injury.", "Millions more with stroke, ALS or MS.", "For many, the web is out of reach.",
-    "With Glance, you can use any website with only your eyes.", "Set it up once: follow the dot.",
+    "With Wink Wink, Nudge Nudge, you can use any website with only your eyes.", "Set it up once: follow the dot.",
   ]);
   const hops = Array.from({ length: 5 }, (_, k) => t + 6 + k * 10);
   const calEnd = hops[4] + 12;
@@ -104,8 +104,8 @@ const F = (() => {
   note(["A long blink picks it."]);
   const close1 = t + 4, flash1 = close1 + 28, hide1 = flash1 + 38;
   t = hide1 + 2;
-  note(["Glance clicks and types for you."]);
-  // Glance's cursor works through the real page; the camera rides on it.
+  note(["Wink Wink, Nudge Nudge clicks and types for you."]);
+  // the app's cursor works through the real page; the camera rides on it.
   const a0 = t + 4;
   const ag = { from: a0 + 12, to: a0 + 36, who: a0 + 52, find: a0 + 68, train: a0 + 90, assist: a0 + 108, cont: a0 + 126 };
   const agentEnd = ag.cont + 16;
@@ -178,7 +178,7 @@ function mouseAt(f: number) {
 // ——— Calibration dot: centre, then the four corners (the overlay's .cal-dot, 250 ms ease-out between) ———
 const CAL = [[0.5, 0.5], [0.08, 0.12], [0.92, 0.12], [0.92, 0.88], [0.08, 0.88]].map(([x, y]) => [PAGE.x + x * PAGE.w, PAGE.y + y * PAGE.h]);
 
-// ——— Glance's own clicks (drawn by AgentCursor below) ———
+// ——— the app's own clicks (drawn by AgentCursor below) ———
 // [click frame, page point, label]. Typing starts 3 frames after the click on a field.
 const AG: [number, [number, number], string][] = [
   [F.ag.from, [470, 203], "Type London Kings Cross"],
@@ -202,7 +202,7 @@ const DIVE: Cfg = { damping: 24, stiffness: 330, mass: 0.55 };   // a quick zoom
 const OUT: Cfg = { damping: 26, stiffness: 240, mass: 0.6 };     // a quick zoom out
 const SACCADE: Cfg = { damping: 20, stiffness: 230, mass: 0.6 }; // the Yes / No looks (as the user liked them)
 const SLOW: Cfg = { damping: 26, stiffness: 60, mass: 1 };
-const FOLLOW: Cfg = { damping: 24, stiffness: 300, mass: 0.5 }; // the camera riding on Glance's cursor
+const FOLLOW: Cfg = { damping: 24, stiffness: 300, mass: 0.5 }; // the camera riding on the app's cursor
 const LIFT = 45;
 const KEYS: Key[] = [
   [0, 960, 540, 1, SNAP],
@@ -215,7 +215,7 @@ const KEYS: Key[] = [
   // The board: snap to each card, rest, snap on. Then out before the eyes close.
   ...F.tour.map(([i, t], k): Key => [t - LAND, QUAD[i][0], QUAD[i][1] + LIFT, 1.75, k === 0 ? DIVE : SNAP]),
   [F.back1, 960, 540, 1, OUT],
-  // Glance at work: zoomed in on its cursor, which stays near the middle while the page moves under it.
+  // Wink Wink, Nudge Nudge at work: zoomed in on its cursor, which stays near the middle while the page moves under it.
   [F.a0, AG_START[0], AG_START[1], AG_ZOOM, DIVE],
   ...AG.map(([t, at]): Key => [t - 9, ...scr(...at), AG_ZOOM, FOLLOW] as Key),
   [F.agentEnd, 960, 540, 1, OUT],
@@ -238,7 +238,7 @@ function cameraAt(f: number, fps: number) {
 // Fixational drift while the eye rests: tiny and slow.
 const drift = (f: number) => [2.5 * Math.sin(f * 0.19) + 1.2 * Math.sin(f * 0.47 + 0.7), 2 * Math.sin(f * 0.23 + 1.3) + 1 * Math.sin(f * 0.61)];
 
-// ——— Glance's pick, frame by frame ———
+// ——— the app's pick, frame by frame ———
 const PICK_CSS = `
 .film .gaze-grid[data-committed] .tile[data-state="picked"] { scale: var(--press, 1); }
 .film .gaze-grid[data-committed] .tile:not([data-state="picked"]) { opacity: var(--rest, .28) !important; scale: 1 !important; }
@@ -326,7 +326,7 @@ function StickyNote({ f, fps }: { f: number; fps: number }) {
   );
 }
 
-// ——— Glance's eye: the dark pill ———
+// ——— the app's eye: the dark pill ———
 function EyePill({ f, fps, open, look }: { f: number; fps: number; open: number; look: [number, number] }) {
   const p = spring({ frame: f - 2, fps, config: { damping: 15, stiffness: 120, mass: 0.9 } });
   const blur = Math.abs(1 - p) * 14;
@@ -379,7 +379,7 @@ function MouseClicks({ f }: { f: number }) {
   );
 }
 
-// ——— Glance clicks and types, on the real page. Its cursor: white with a dark edge and a label, unlike the person's black pointer ———
+// ——— Wink Wink, Nudge Nudge clicks and types, on the real page. Its cursor: white with a dark edge and a label, unlike the person's black pointer ———
 function agentAt(f: number) {
   let [x, y] = AG_START, label = AG[0][2], k = -1;
   for (let i = 0; i < AG.length; i++) {
@@ -435,7 +435,7 @@ export function Film() {
       <AbsoluteFill style={{ background: "#000", alignItems: "center", justifyContent: "center", color: "#fff", fontFamily: "var(--font-sans)" }}>
         <div style={{ display: "flex", alignItems: "center", gap: 34 }}>
           <GlanceMark size={150} mono="#fff" open={blink} />
-          <span style={{ fontSize: 150, fontWeight: 700, letterSpacing: -6, lineHeight: 1 }}>Glance</span>
+          <span style={{ fontSize: 120, fontWeight: 700, letterSpacing: -5, lineHeight: 1, whiteSpace: "nowrap" }}>Wink Wink, Nudge Nudge</span>
         </div>
       </AbsoluteFill>
     );
@@ -519,13 +519,13 @@ export function Film() {
       {/* The pick flash fills the whole screen, bright enough to see through closed eyelids. */}
       {flash > 0 && <AbsoluteFill style={{ background: "#FFFFFF", opacity: flash * 0.96 }} />}
 
-      {/* Sound: Glance's own (sim/look/states.js), and its click for every mouse and agent click. No music. */}
+      {/* Sound: the app's own (sim/look/states.js), and its click for every mouse and agent click. No music. */}
       {boards.flatMap((b) => b.gaze.map(([, t]) => <Sequence key={"g" + t} from={t}><Audio src={staticFile("sfx/tick.wav")} /></Sequence>))}
       {F.hops.map((t) => <Sequence key={"h" + t} from={t}><Audio src={staticFile("sfx/tick.wav")} volume={0.6} /></Sequence>)}
       <Sequence from={b1.close}><Audio src={staticFile("sfx/hold.wav")} /></Sequence>
       <Sequence from={b1.flash}><Audio src={staticFile("sfx/confirm.wav")} /></Sequence>
       {[F.blink1, F.blink2].map((t) => <Sequence key={"b" + t} from={t + 3}><Audio src={staticFile("sfx/tick.wav")} volume={0.6} /></Sequence>)}
-      {/* Trackpad clicks: soft and low, four variants in turn, a little louder or quieter each time. Glance's own clicks sit a bit lower. */}
+      {/* Trackpad clicks: soft and low, four variants in turn, a little louder or quieter each time. the app's own clicks sit a bit lower. */}
       {[...F.clicks, ...AG.map(([t]) => t)].map((t, i) => (
         <Sequence key={"k" + t} from={t}><Audio src={staticFile(`sfx/tap-${1 + ((i * 3 + Math.floor(rnd(i, 5) * 2)) % 4)}.wav`)} volume={(i < F.clicks.length ? 0.9 : 0.7) * (0.85 + 0.3 * rnd(i, 9))} /></Sequence>
       ))}

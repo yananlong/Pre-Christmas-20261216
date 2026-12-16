@@ -45,9 +45,9 @@ export default function App() {
         </div>
       </aside>
       <main className="col">
-        <h1>The Glance design system</h1>
+        <h1>The Wink Wink, Nudge Nudge design system</h1>
         <p className="lede">
-          One package for every Glance surface. Build new features by composing these pieces and passing
+          One package for every Wink Wink, Nudge Nudge surface. Build new features by composing these pieces and passing
           data — don't write new CSS. Each section below is live: what you see is the component itself.
         </p>
         <Tokens />

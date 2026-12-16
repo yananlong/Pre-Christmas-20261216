@@ -1,4 +1,4 @@
-// Eye-tracking adapter for the Glance extension — STRETCH, not wired into the build yet.
+// Eye-tracking adapter for the Wink Wink, Nudge Nudge extension — STRETCH, not wired into the build yet.
 //
 // This module shows exactly where react-gaze-tracker plugs in. It is NOT imported by
 // index.jsx: bundling react-gaze-tracker (@tensorflow/tfjs + @mediapipe/tasks-vision) into the

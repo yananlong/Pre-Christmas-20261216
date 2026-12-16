@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Glance: drive the web with your eyes. Side panel with gaze calibration, Voxtral voice and the browser agent agents.",
+  "description": "Wink Wink, Nudge Nudge: drive the web with your eyes. Side panel with gaze calibration, Voxtral voice and the browser agent agents.",
   "scripts": {
     "assets": "node scripts/fetch-assets.mjs",
     "icons": "node scripts/make-icons.mjs",

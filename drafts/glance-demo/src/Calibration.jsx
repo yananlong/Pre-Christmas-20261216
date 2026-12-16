@@ -3,7 +3,7 @@ import { CALIBRATION_PLAN, DISTANCE_TOLERANCE } from "react-gaze-tracker";
 import { LANGS, saysDone } from "./i18n.js";
 import { speak, stopSpeaking, listen } from "./voice.js";
 
-// Same journey and timings as react-gaze-tracker's GazeCalibration, drawn in Glance's paper + ink language.
+// Same journey and timings as react-gaze-tracker's GazeCalibration, drawn in the app's paper + ink language.
 // The fitting logic is untouched: this component only renders what gaze.calibrate(show) asks for.
 const SETTLE_MS = 700;   // keep in sync with react-gaze-tracker
 const CAPTURE_MS = 900;

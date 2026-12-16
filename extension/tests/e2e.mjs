@@ -91,7 +91,7 @@ try {
   await panel.evaluate(async (id) => {
     await chrome.tabs.sendMessage(id, { glance: true, type: "grid", visible: true, grid: 3, mode: "control", labels: [{ emoji: "🏨", title: "Find a hotel", detail: "London" }, { emoji: "✈️", title: "Book a flight", detail: "Paris" }] });
     await chrome.tabs.sendMessage(id, { glance: true, type: "gaze", x: 0.2, y: 0.2, cell: 0, blink: 0.6 });
-    await chrome.tabs.sendMessage(id, { glance: true, type: "agent:status", text: "Glance: Fill in the form", state: "running" });
+    await chrome.tabs.sendMessage(id, { glance: true, type: "agent:status", text: "Wink Wink, Nudge Nudge: Fill in the form", state: "running" });
     await chrome.tabs.sendMessage(id, { glance: true, type: "agent:cursor", x: 640, y: 300, kind: "click", label: "Submit application button" });
   }, tabId);
   await page.waitForTimeout(900);

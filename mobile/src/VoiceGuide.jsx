@@ -11,7 +11,7 @@ export function VoiceGuideSettings({ guide, setGuide }) {
   const update = (patch) => setGuide({ ...guide, ...patch });
   return <section aria-label="Voice guide">
     <h2>Voice guide</h2>
-    <p>A Fish Audio voice agent talks you through what Glance is and how to set it up. Pick the voice it speaks with. The choice applies from the next call.</p>
+    <p>A Fish Audio voice agent talks you through what Wink Wink, Nudge Nudge is and how to set it up. Pick the voice it speaks with. The choice applies from the next call.</p>
     <fieldset className="voices"><legend>Voice</legend>
       {VOICE_CHOICES.map((v) => <label key={v.id} className="voice-choice">
         <input type="radio" name="voice-guide" value={v.id} checked={voice === v.id} onChange={() => { saveVoice(v.id); update({ voice: v.id }); }} />

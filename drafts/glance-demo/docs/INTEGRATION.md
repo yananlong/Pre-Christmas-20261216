@@ -1,9 +1,9 @@
-# Integrating Glance
+# Integrating Wink Wink, Nudge Nudge
 
-This guide is for whoever is wiring Glance into the eye-tracking system and the agent backend.
+This guide is for whoever is wiring Wink Wink, Nudge Nudge into the eye-tracking system and the agent backend.
 Read time is about 5 minutes.
 
-## What Glance is now
+## What Wink Wink, Nudge Nudge is now
 
 There are two choices on the first screen:
 
@@ -35,7 +35,7 @@ src/
   Calibration.jsx Calibration journey and distance meter (demo shell)
 ```
 
-To embed Glance, take `GlanceUI.jsx`, `Grid.jsx`, `dwell.jsx`, `content.js` and `glance.css`, plus the Inclusive Sans
+To embed the board, take `GlanceUI.jsx`, `Grid.jsx`, `dwell.jsx`, `content.js` and `glance.css`, plus the Inclusive Sans
 font (see `index.html`). Then give it an **input** and an **agent**:
 
 ```jsx

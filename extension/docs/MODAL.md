@@ -14,4 +14,4 @@ Saving a Modal API key sends suggestions and agent runs to that endpoint instead
 
 The model needs vision (`image_url` screenshots) and tool calling (`tool_choice: "required"`). Requests also send `chat_template_kwargs` and, for suggestions, `structured_outputs`. A server that rejects those fields will not be able to suggest actions.
 
-The key is stored in `chrome.storage.local` on this browser profile, the same way as the legacy provider key. For a local build, preset it in `extension/src/lib/keys.local.js` (see `keys.local.example.js`). Glance only calls `https` URLs.
+The key is stored in `chrome.storage.local` on this browser profile, the same way as the legacy provider key. For a local build, preset it in `extension/src/lib/keys.local.js` (see `keys.local.example.js`). Wink Wink, Nudge Nudge only calls `https` URLs.

@@ -48,17 +48,17 @@ function build(reason) {
     rmSync(old, { recursive: true, force: true });
   } catch (e) {
     log(`Build failed: ${String(e.stderr || e.message || e).trim().split("\n").slice(-3).join(" | ")}`);
-    log("Glance keeps the last good build. Trying again at the next check.");
+    log("Wink Wink, Nudge Nudge keeps the last good build. Trying again at the next check.");
     builtCommit = "";
     return false;
   }
   builtCommit = commit;
-  log(`Built ${commit} in ${Math.round((Date.now() - t0) / 1000)} s. Chrome picks it up the next time the Glance panel is closed.`);
+  log(`Built ${commit} in ${Math.round((Date.now() - t0) / 1000)} s. Chrome picks it up the next time the Wink Wink, Nudge Nudge panel is closed.`);
   return true;
 }
 
 let keys = keysStamp();
-if (!keys) log("No src/lib/keys.local.js yet: Glance will ask for keys in Settings. See keys.local.example.js.");
+if (!keys) log("No src/lib/keys.local.js yet: Wink Wink, Nudge Nudge will ask for keys in Settings. See keys.local.example.js.");
 let upstream = "";
 try { upstream = git("rev-parse --abbrev-ref --symbolic-full-name @{u}"); } catch { /* no upstream */ }
 log(upstream ? `Following ${upstream}, checking every ${every} s. Load extension/dist in chrome://extensions once.` : "This branch has no upstream, so only local rebuilds happen.");

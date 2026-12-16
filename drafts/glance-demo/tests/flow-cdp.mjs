@@ -1,4 +1,4 @@
-// Automated end-to-end flow test for the Glance eye-gaze demo (mouse mode), driven over the
+// Automated end-to-end flow test for the Wink Wink, Nudge Nudge eye-gaze demo (mouse mode), driven over the
 // Chrome DevTools Protocol. Pointer positions are computed from the DOM (centre of
 // [data-target][data-cell~="N"]), never hard-coded. Checks dwell timing, the refractory /
 // re-arm rules after a selection, the ask → confirm → run → done flow, Stop, the

@@ -4,7 +4,7 @@ A semi-opaque board of nine answers that sits on top of the page the assistant i
 looks at a tile and closes their eyes for a moment to choose it. Double blinks switch between banks of
 answers, between asking and telling, and hide the board.
 
-This is a prototype next to `drafts/glance-demo`, not a replacement for it. See "How this differs from Glance" below.
+This is a prototype next to `drafts/glance-demo`, not a replacement for it. See "How this differs from Wink Wink, Nudge Nudge" below.
 
 ## Run
 
@@ -98,9 +98,9 @@ that was too short to select.
 - **The mode follows the bank.** There is one ring of three banks; asking and telling are not separate sets
   of banks.
 
-## How this differs from Glance
+## How this differs from Wink Wink, Nudge Nudge
 
 `drafts/glance-demo` is full-screen, paper and ink, and reserves colour for feelings
 (`docs/DESIGN-SYSTEM.md` §4). This board breaks that rule on purpose: it is an overlay, and it uses green,
-orange and red for positive, neutral and negative answers. It also adds double-blink commands, which Glance
+orange and red for positive, neutral and negative answers. It also adds double-blink commands, which Wink Wink, Nudge Nudge
 does not have. If the two are merged, the colour rule is the first thing to settle.

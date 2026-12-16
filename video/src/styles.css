@@ -1,4 +1,4 @@
-/* Glance tokens, copied from extension/src/overlay/tokens.css (there they sit on :host, inside the shadow root). */
+/* Wink Wink, Nudge Nudge tokens, copied from extension/src/overlay/tokens.css (there they sit on :host, inside the shadow root). */
 :root {
   --font-sans: "Hyperlegible Sans", system-ui, -apple-system, sans-serif;
   --ink: #000000; --text: #171717; --text-2: #646464; --text-3: #9B9B9B;
@@ -18,7 +18,7 @@
 }
 /* Every frame is drawn from props, so CSS transitions would only show a half-finished state. */
 *, *::before, *::after { transition: none !important; animation: none !important; }
-/* overlay.css sets every element to Hyperlegible Sans (fine inside its shadow root). Here only Glance gets it;
+/* overlay.css sets every element to Hyperlegible Sans (fine inside its shadow root). Here only Wink Wink, Nudge Nudge gets it;
    the Mac and the website keep the system font. */
 body { font-family: var(--sys); }
 body * { font-family: inherit; }

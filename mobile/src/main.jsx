@@ -285,11 +285,11 @@ function App() {
         const permission = await AndroidCamera.request();
         if (attempt !== cameraAttempt.current) return;
         if (!permission.granted) {
-          setCameraIssue('Camera access was not allowed. Allow Camera for Glance in Android app settings, then try again.');
+          setCameraIssue('Camera access was not allowed. Allow Camera for Wink Wink, Nudge Nudge in Android app settings, then try again.');
           return;
         }
         if (!(await waitForVisible()) || attempt !== cameraAttempt.current) {
-          if (attempt === cameraAttempt.current) setCameraIssue('Return to Glance, then start eye tracking again.');
+          if (attempt === cameraAttempt.current) setCameraIssue('Return to Wink Wink, Nudge Nudge, then start eye tracking again.');
           return;
         }
         permissionPending.current = false;
@@ -395,7 +395,7 @@ function App() {
       void stopWorkflow();
       overlayFocus.current = { active: true, packageName: null, pendingPackage: null, mode: 'paused' };
       scrollGate.current.reset(); gaze.stop(); setOverlayTarget(null); setOverlayPending(null); setOverlayMode('paused');
-      setOverlayStatus('Session paused. Return to Glance to start a new session or stop it from the notification.');
+      setOverlayStatus('Session paused. Return to Wink Wink, Nudge Nudge to start a new session or stop it from the notification.');
     });
     return () => { active = false; subscriptions.forEach((subscription) => subscription.remove()); void stopWorkflow(); };
   }, [android, refreshOverlayPermissions, gaze.stop, updateHeadState, stopWorkflow, startWorkflow]);
@@ -512,7 +512,7 @@ function App() {
   else if (pending) actions = [...pending.options.map((value) => ({ id: `answer:${value}`, label: value })), { id: 'stop', label: 'Stop' }];
   else if (running) actions = [{ id: 'stop', label: 'Stop' }];
   else if (taskMenu) actions = [{ id: 'task:Summarize what is visible on this page.', label: 'Summarize page' }, { id: 'task:Find and open the search on this site.', label: 'Find search' }, { id: 'task:Describe the main action available on this page.', label: 'Main action' }, { id: 'menu-back', label: 'Back' }];
-  else actions = [{ id: 'up', label: 'Scroll up' }, { id: 'down', label: 'Scroll down' }, { id: 'back', label: 'Go back' }, { id: 'ask', label: 'Ask Glance' }];
+  else actions = [{ id: 'up', label: 'Scroll up' }, { id: 'down', label: 'Scroll down' }, { id: 'back', label: 'Go back' }, { id: 'ask', label: 'Ask Wink Wink, Nudge Nudge' }];
   useEffect(() => {
     if (!android || !overlayActive) return;
     void AndroidOverlay.update({
@@ -531,7 +531,7 @@ function App() {
     try {
       if (!permissions.overlayGranted) await AndroidOverlay.requestOverlayPermission();
       else if (!permissions.accessibilityEnabled) await AndroidOverlay.openAccessibilitySettings();
-      setOverlayStatus('Return to Glance after changing Android settings, then refresh permission status.');
+      setOverlayStatus('Return to Wink Wink, Nudge Nudge after changing Android settings, then refresh permission status.');
     } catch (error) { setOverlayStatus(`Could not open Android settings: ${error.message}`); }
   };
   const toggleOverlay = async () => {
@@ -544,11 +544,11 @@ function App() {
         return;
       }
       const permissions = await refreshOverlayPermissions();
-      if (!permissions?.overlayGranted) { setOverlayStatus('Allow Glance to display over other apps first.'); return; }
+      if (!permissions?.overlayGranted) { setOverlayStatus('Allow Wink Wink, Nudge Nudge to display over other apps first.'); return; }
       overlayFocus.current = { active: true, packageName: null, pendingPackage: null, mode: 'paused' }; setOverlayMode('paused');
       await AndroidOverlay.show({ tiles: actions, lookingId: null, armedId: null, cameraActive: cameraRunning });
       setOverlayActive(true); setOverlayStatus(permissions.accessibilityEnabled
-        ? 'Overlay active. Glance will pause on app changes and ask before binding controls.'
+        ? 'Overlay active. Wink Wink, Nudge Nudge will pause on app changes and ask before binding controls.'
         : 'Overlay visible; actions stay disabled until Android Accessibility integration is enabled.');
       setSettings(false);
     } catch (error) {
@@ -569,14 +569,14 @@ function App() {
     localStorage.setItem('glance.eyeSetupCompleted', 'yes');
   };
   return <main>
-    <header><div><span className="eyemark">◉</span> <strong>Glance</strong></div><button className="plain" data-gaze-action="back" onClick={() => tapControl('back')}>Back</button><button className="plain" data-gaze-action="head" onClick={() => tapControl('head')}>Head motion {headEnabled ? 'On' : 'Off'}</button><button className="plain" onClick={() => setSettings(true)}>Task & settings</button></header>
+    <header><div><span className="eyemark">◉</span> <strong>Wink Wink, Nudge Nudge</strong></div><button className="plain" data-gaze-action="back" onClick={() => tapControl('back')}>Back</button><button className="plain" data-gaze-action="head" onClick={() => tapControl('head')}>Head motion {headEnabled ? 'On' : 'Off'}</button><button className="plain" onClick={() => setSettings(true)}>Task & settings</button></header>
     <div className="address"><input aria-label="Web address" value={address} onChange={(e) => setAddress(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && visit()} /><button onClick={visit}>Go</button></div>
     <div className="browser" ref={slot} aria-label="In-app browser">{!native && <p>Mobile browser preview</p>}</div>
     <div className="message" role="status"><strong>{pending ? pending.question : status}</strong><span>{gaze.calibrated ? `Look at a tile; hold either eye for ${blinkMs} ms and release, twice to choose.` : 'Start eye tracking or tap a tile.'}</span></div>
     <div className="grid">{actions.map(({ id, label }) => <button key={id} data-gaze-action={id} className={'tile' + (looking === id ? ' looking' : '') + (armed === id ? ' armed' : '')} onClick={() => tapControl(id)}>{label}{armed === id && <small>Blink again to confirm</small>}</button>)}</div>
     {guide.on && <VoiceGuideWidget guide={guide} onError={setStatus} />}
     <footer><button className="plain" onClick={openEyeSetup}>{gaze.calibrated ? 'Recalibrate eyes' : 'Set up eye tracking'}</button>{gaze.status !== 'idle' && <button className="plain" onClick={() => { gaze.stop(); setCal(false); }}>Stop camera</button>}</footer>
-    {settings && <div className="sheet" role="dialog" aria-modal="true" aria-label="Task and settings"><div className="sheet-head"><h1>Ask Glance</h1><button className="plain" onClick={() => setSettings(false)}>Close</button></div>
+    {settings && <div className="sheet" role="dialog" aria-modal="true" aria-label="Task and settings"><div className="sheet-head"><h1>Ask Wink Wink, Nudge Nudge</h1><button className="plain" onClick={() => setSettings(false)}>Close</button></div>
       <p>Start a task to share the current website address and screenshots with the model provider. Screenshots may contain private information. The camera stays on this device.</p>
       <label>Task<textarea rows="3" value={task} onChange={(e) => setTask(e.target.value)} placeholder="What would you like to do?" /></label>
       <label>Model provider<select value={provider} onChange={(e) => {
@@ -600,7 +600,7 @@ function App() {
       <p>Choose with either eye: hold and release once to arm, then repeat on the same control within 8 seconds to confirm.</p>
       {android && <section aria-label="Cross-app overlay setup">
         <h2>Cross-app overlay</h2>
-        <p>Android can display Glance controls over other apps. Overlay permission is required. Optional Accessibility integration is needed for app detection and cross-app gestures. Glance pauses and asks when a window event reports an app change; Android can delay or miss those events. Browsing uses a gaze hold at the top or bottom centre to scroll. Open Controls for Back, Head motion, Pause or Close; scrolling is suspended while choices are open. Stop here or from the Android notification. Cross-app content is not captured.</p>
+        <p>Android can display Wink Wink, Nudge Nudge controls over other apps. Overlay permission is required. Optional Accessibility integration is needed for app detection and cross-app gestures. Wink Wink, Nudge Nudge pauses and asks when a window event reports an app change; Android can delay or miss those events. Browsing uses a gaze hold at the top or bottom centre to scroll. Open Controls for Back, Head motion, Pause or Close; scrolling is suspended while choices are open. Stop here or from the Android notification. Cross-app content is not captured.</p>
         <p>Overlay permission: {overlayPermissions ? (overlayPermissions.overlayGranted ? 'allowed' : 'not allowed') : 'checking'} · Accessibility integration: {overlayPermissions ? (overlayPermissions.accessibilityEnabled ? 'enabled' : 'not enabled') : 'checking'}</p>
         <div className="address">
           <button onClick={setupOverlay}>Set up Android permissions</button>

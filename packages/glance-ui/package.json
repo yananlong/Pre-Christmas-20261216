@@ -2,7 +2,7 @@
   "name": "glance-ui",
   "version": "0.1.0",
   "private": true,
-  "description": "Glance design system: tokens, gesture grammar (look / choose / command), grid primitives, the Ask/Tell flow and the overlay.",
+  "description": "Wink Wink, Nudge Nudge design system: tokens, gesture grammar (look / choose / command), grid primitives, the Ask/Tell flow and the overlay.",
   "type": "module",
   "main": "src/index.js",
   "exports": {

@@ -104,7 +104,7 @@ function ColourFromMoodModel() {
 export function Rules() {
   return (
     <Section id="rules" title="Rules"
-      blurb="The two rules every Glance screen follows, from the README.">
+      blurb="The two rules every Wink Wink, Nudge Nudge screen follows, from the README.">
       <h3>Fixed places</h3>
       <p className="note">A 3 × 3 grid has nine cells, numbered in reading order:</p>
       <FixedPlaces />

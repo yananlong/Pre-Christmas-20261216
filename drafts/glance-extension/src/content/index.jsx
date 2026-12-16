@@ -5,7 +5,7 @@ import glanceCss from "glance-ui/glance.css?inline";
 import overlayCss from "glance-ui/overlay.css?inline";
 
 /*
- * Glance content script: mounts the answer board (<Overlay> from the glance-ui design system)
+ * Wink Wink, Nudge Nudge content script: mounts the answer board (<Overlay> from the glance-ui design system)
  * inside a Shadow DOM root, so the board floats over any website without leaking styles either way.
  *
  * Input: mouse by default — pointer = look, click = long blink (choose), double-click = double

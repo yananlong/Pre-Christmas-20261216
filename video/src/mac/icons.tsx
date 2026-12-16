@@ -61,7 +61,7 @@ export function SettingsIcon({ size = 70 }: P) {
   );
 }
 
-// Glance's own mark: the eye in a white squircle, from extension/public/icons/glance.svg.
+// the app's own mark: the eye in a white squircle, from extension/public/icons/glance.svg.
 // open: 1 = open, 0 = shut. The lid closes by squashing the eye towards its middle line.
 // mono: draw only the eye, in this colour, with no tile behind it (the end card's all-white mark).
 // look: where the pupil points, x and y from -1 to 1, so the mark can follow the gaze.

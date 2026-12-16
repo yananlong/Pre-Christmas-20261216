@@ -92,7 +92,7 @@ public final class GlanceOverlayPlugin extends Plugin {
 
     @PluginMethod public void show(PluginCall call) {
         if (!Settings.canDrawOverlays(getContext())) {
-            call.reject("Allow Glance to display over other apps before starting the overlay.");
+            call.reject("Allow Wink Wink, Nudge Nudge to display over other apps before starting the overlay.");
             return;
         }
         JSONArray tiles = getTiles(call);
@@ -108,7 +108,7 @@ public final class GlanceOverlayPlugin extends Plugin {
             else getContext().startService(intent);
             boolean cameraStarted = !cameraActive || GlanceGazeService.start(getActivity());
             if (!cameraActive && GlanceGazeService.isActive()) GlanceGazeService.stop(getContext());
-            if (cameraActive && !cameraStarted) emitCameraUnavailable("The camera foreground session could not start. Gaze may stop when Glance is hidden.");
+            if (cameraActive && !cameraStarted) emitCameraUnavailable("The camera foreground session could not start. Gaze may stop when Wink Wink, Nudge Nudge is hidden.");
             JSObject result = new JSObject();
             result.put("shown", true);
             result.put("cameraRequested", cameraActive);
@@ -116,7 +116,7 @@ public final class GlanceOverlayPlugin extends Plugin {
             result.put("permissions", permissionState());
             call.resolve(result);
         } catch (RuntimeException error) {
-            call.reject("Could not start the foreground overlay session. Return to Glance and try again.", error);
+            call.reject("Could not start the foreground overlay session. Return to Wink Wink, Nudge Nudge and try again.", error);
         }
     }
 
@@ -131,7 +131,7 @@ public final class GlanceOverlayPlugin extends Plugin {
         if (call.getData().has("cameraActive")) {
             boolean cameraActive = call.getBoolean("cameraActive", false);
             if (cameraActive && !GlanceGazeService.isActive()) {
-                if (!GlanceGazeService.start(getActivity())) emitCameraUnavailable("Start eye tracking while Glance is visible before using background gaze.");
+                if (!GlanceGazeService.start(getActivity())) emitCameraUnavailable("Start eye tracking while Wink Wink, Nudge Nudge is visible before using background gaze.");
             } else if (!cameraActive && GlanceGazeService.isActive()) {
                 GlanceGazeService.stop(getContext());
             }
@@ -215,7 +215,7 @@ public final class GlanceOverlayPlugin extends Plugin {
 
     private void onMain(PluginCall call, Runnable work) {
         android.app.Activity activity = getActivity();
-        if (activity == null) { call.reject("Glance is not visible."); return; }
+        if (activity == null) { call.reject("Wink Wink, Nudge Nudge is not visible."); return; }
         activity.runOnUiThread(work);
     }
 

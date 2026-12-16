@@ -45,10 +45,10 @@ const NATIVE_STATUSES = new Set(['blocked', 'stale', 'unsupported', 'error']);
 
 const REASON_TEXT = Object.freeze({
   invalid_request: 'The request was not valid.',
-  accessibility_disconnected: 'Glance\'s Accessibility service is off.',
-  not_approved: 'Deliveroo has not been approved in the Glance overlay.',
+  accessibility_disconnected: 'Wink Wink, Nudge Nudge\'s Accessibility service is off.',
+  not_approved: 'Deliveroo has not been approved in the Wink Wink, Nudge Nudge overlay.',
   foreground_mismatch: 'Deliveroo is no longer the foreground app.',
-  package_not_allowed: 'Glance cannot act in this app.',
+  package_not_allowed: 'Wink Wink, Nudge Nudge cannot act in this app.',
   no_window: 'No app window is available right now.',
   no_snapshot: 'The screen changed; look again.',
   snapshot_stale: 'The screen changed; look again.',
@@ -57,7 +57,7 @@ const REASON_TEXT = Object.freeze({
   action_not_supported: 'That control does not support this action.',
   dispatch_failed: 'The action could not be delivered; its outcome is unknown.',
   human_required: 'Placing an order, payment and address changes must be done by you on the phone.',
-  not_deliveroo: 'Glance only works in the Deliveroo app.',
+  not_deliveroo: 'Wink Wink, Nudge Nudge only works in the Deliveroo app.',
 });
 const reasonText = (code) => REASON_TEXT[code] ?? 'The native action was not accepted.';
 
