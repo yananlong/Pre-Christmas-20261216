@@ -4,4 +4,6 @@
     <string name="title_activity_main">Glance</string>
     <string name="package_name">org.glance.mobile</string>
     <string name="custom_url_scheme">org.glance.mobile</string>
+    <string name="glance_accessibility_service_title">Glance foreground verification and gestures</string>
+    <string name="glance_accessibility_service_description">Glance uses this service to verify which app is in front and, after a deliberate two-tap selection, send a user-requested Back or scroll gesture. It does not read screen text or capture screenshots.</string>
 </resources>
