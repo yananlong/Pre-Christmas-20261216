@@ -1,4 +1,6 @@
 node_modules/
 dist/
+core/target/
 public/mediapipe/
 public/web/
+public/agent/

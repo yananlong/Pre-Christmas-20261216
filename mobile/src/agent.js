@@ -76,77 +76,110 @@ export function describeAction(name, a) {
   if (name === 'click') return `Click ${String(a.element || 'the page').slice(0, 120)}?`;
   if (name === 'type_text') return `Type “${String(a.text || '').slice(0, 200)}” into ${String(a.element || 'the field').slice(0, 100)}${a.press_enter ? ' and press Enter' : ''}?`;
   if (name === 'navigate') return `Open ${httpsUrl(a.url)}?`;
+  if (name === 'go_back') return 'Go back one page?';
   return name;
 }
 
-/** browser: snapshot/evaluate/navigate/back; chat: async messages -> model message. */
-export async function runAgent({ task, browser, chat, confirm, ask, signal, onStatus = () => {}, maxSteps = 20 }) {
+/** browser: snapshot/evaluate/navigate/back; chat: async messages -> model message; core: Rust/WASM state machine. */
+export async function runAgent({ task, browser, chat, confirm, ask, core, signal, onStatus = () => {}, maxSteps = 20 }) {
   if (!String(task || '').trim()) throw new Error('Enter a task.');
+  if (!core) throw new Error('The on-device agent core is unavailable.');
+  const session = core.start(task, maxSteps).session;
+  let terminal = false;
+  const stop = (result) => { terminal = true; return result; };
   const messages = [{ role: 'system', content: SYSTEM }, { role: 'user', content: `Task: ${task}` }];
-  for (let step = 1; step <= maxSteps; step++) {
-    check(signal);
-    onStatus(`Looking at the page · step ${step}`);
-    let shot;
-    for (let attempt = 0; attempt < 20; attempt++) {
+  try {
+    for (let step = 1; step <= maxSteps; step++) {
       check(signal);
-      try { shot = await browser.snapshot(); break; }
-      catch (error) {
-        if (!/wait for an https page to finish loading/i.test(error.message) || attempt === 19) throw error;
-        await pause(500);
+      onStatus(`Looking at the page · step ${step}`);
+      let shot;
+      for (let attempt = 0; attempt < 20; attempt++) {
+        check(signal);
+        try { shot = await browser.snapshot(); break; }
+        catch (error) {
+          if (!/wait for an https page to finish loading/i.test(error.message) || attempt === 19) throw error;
+          await pause(500);
+        }
       }
+      check(signal);
+      if (!shot.image || !shot.url) throw new Error('The page could not be captured.');
+      messages.push({ role: 'user', content: [
+        { type: 'text', text: `Current URL: ${shot.url}` },
+        { type: 'image_url', image_url: { url: shot.image } },
+      ] });
+      // Only keep the newest screenshot in each request.
+      for (const m of messages.slice(0, -1)) if (Array.isArray(m.content)) m.content = m.content.map((c) => c.type === 'image_url' ? { type: 'text', text: '[previous screenshot removed]' } : c);
+      onStatus(`Thinking · step ${step}`);
+      const message = await chat(messages, TOOLS);
+      check(signal);
+      const calls = message?.tool_calls || [];
+      if (calls.length !== 1 || !calls[0]?.function?.name || !calls[0]?.id) throw new Error('The model did not return exactly one supported action.');
+      const call = calls[0];
+      let args;
+      try { args = JSON.parse(call.function.arguments || '{}'); } catch { throw new Error('The model returned invalid action arguments.'); }
+      const name = call.function.name;
+      if (name === 'navigate') args.url = httpsUrl(args.url);
+      messages.push({ role: 'assistant', content: message.content || '', tool_calls: calls });
+
+      // Rust validates every model action and assigns a one-use request id before UI or browser I/O.
+      const proposal = core.submit(name, args, shot.url);
+      if (proposal.completed) return stop(proposal.answer || 'Done.');
+      let action = proposal.action;
+      if (proposal.requires_approval) {
+        const approved = await confirm(describeAction(name, action.args || args));
+        check(signal);
+        const decision = core.approve(proposal.request_id, approved);
+        if (decision.cancelled) return stop(decision.result || 'Stopped at your request.');
+        action = decision.action;
+      } else if (proposal.requires_user) {
+        const input = action.args || args;
+        const value = name === 'ask_user'
+          ? (await confirm(String(input.question)) ? 'Yes' : 'No')
+          : await ask(String(input.question), input.options);
+        check(signal);
+        const reply = core.reply(proposal.request_id, value);
+        if (reply.cancelled) return stop(reply.result || 'Stopped at your request.');
+        if (reply.completed) return stop(reply.final_result || reply.result);
+        messages.push({ role: 'tool', tool_call_id: call.id, content: reply.result });
+        continue;
+      }
+
+      const actionName = action.name;
+      const actionArgs = action.args || {};
+      let result = '';
+      let success = true;
+      try {
+        if (actionName === 'navigate') {
+          await browser.navigate({ url: actionArgs.url, expectedUrl: shot.url });
+          result = 'Navigation requested.';
+          await pause(600);
+        } else if (actionName === 'click' || actionName === 'type_text' || actionName === 'scroll') {
+          const response = await browser.evaluate({ script: pageScript(actionName, actionArgs), expectedUrl: shot.url });
+          result = response.result?.message || 'No result.';
+          success = Boolean(response.result?.ok);
+          if (!success) result = `Error: ${result}`;
+          await pause(actionName === 'scroll' ? 400 : 600);
+        } else if (actionName === 'go_back') {
+          await browser.back({ expectedUrl: shot.url });
+          result = 'Went back.';
+          await pause(600);
+        } else if (actionName === 'wait') {
+          await pause(actionArgs.seconds * 1000);
+          result = 'Waited.';
+        } else {
+          throw new Error('Unsupported action.');
+        }
+      } catch (error) {
+        core.complete(proposal.request_id, false, String(error?.message || error).slice(0, 2000));
+        throw error;
+      }
+      check(signal);
+      const completed = core.complete(proposal.request_id, success, result);
+      if (completed.completed) return stop(completed.final_result || completed.result);
+      messages.push({ role: 'tool', tool_call_id: call.id, content: completed.result });
     }
-    check(signal);
-    if (!shot.image || !shot.url) throw new Error('The page could not be captured.');
-    messages.push({ role: 'user', content: [
-      { type: 'text', text: `Current URL: ${shot.url}` },
-      { type: 'image_url', image_url: { url: shot.image } },
-    ] });
-    // Only keep the newest screenshot in each request.
-    for (const m of messages.slice(0, -1)) if (Array.isArray(m.content)) m.content = m.content.map((c) => c.type === 'image_url' ? { type: 'text', text: '[previous screenshot removed]' } : c);
-    onStatus(`Thinking · step ${step}`);
-    const message = await chat(messages, TOOLS);
-    check(signal);
-    const calls = message?.tool_calls || [];
-    if (calls.length !== 1 || !calls[0]?.function?.name || !calls[0]?.id) throw new Error('The model did not return exactly one supported action.');
-    const call = calls[0];
-    let a;
-    try { a = JSON.parse(call.function.arguments || '{}'); } catch { throw new Error('The model returned invalid action arguments.'); }
-    const name = call.function.name;
-    messages.push({ role: 'assistant', content: message.content || '', tool_calls: calls });
-    if (name === 'answer') return String(a.content || 'Done.');
-    let result = '';
-    if (name === 'ask_user') {
-      const ok = await confirm(String(a.question || 'Continue?'));
-      check(signal);
-      if (!ok) return 'Stopped at your request.';
-      result = 'The user said yes.';
-    } else if (name === 'ask_choice') {
-      const choices = Array.isArray(a.options) ? a.options.map(String).slice(0, 4) : [];
-      const reply = await ask(String(a.question || 'Choose an option'), choices);
-      check(signal);
-      if (!reply) return 'Stopped at your request.';
-      result = `The user chose: ${reply}`;
-    } else if (['click', 'type_text', 'navigate'].includes(name)) {
-      const ok = await confirm(describeAction(name, a));
-      check(signal);
-      if (!ok) return 'Stopped at your request.';
-      // The native layer rejects an operation if the page navigated after the screenshot.
-      if (name === 'navigate') { await browser.navigate({ url: httpsUrl(a.url), expectedUrl: shot.url }); result = 'Navigation requested.'; }
-      else { const r = await browser.evaluate({ script: pageScript(name, a), expectedUrl: shot.url }); result = r.result?.message || 'No result.'; if (!r.result?.ok) result = `Error: ${result}`; }
-      await pause(600);
-    } else if (name === 'scroll') {
-      const r = await browser.evaluate({ script: pageScript(name, a), expectedUrl: shot.url });
-      result = r.result?.message || 'No result.';
-      await pause(400);
-    } else if (name === 'go_back') {
-      await browser.back({ expectedUrl: shot.url }); result = 'Went back.'; await pause(600);
-    } else if (name === 'wait') {
-      await pause(Math.max(0, Math.min(5, Number(a.seconds) || 1)) * 1000); result = 'Waited.';
-    } else {
-      result = 'Error: unsupported action.';
-    }
-    check(signal);
-    messages.push({ role: 'tool', tool_call_id: call.id, content: result });
+    return stop(`Stopped after ${maxSteps} steps. You can start another task from here.`);
+  } finally {
+    if (!terminal) core.cancel(session);
   }
-  return `Stopped after ${maxSteps} steps. You can start another task from here.`;
 }
