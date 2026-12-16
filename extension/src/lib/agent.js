@@ -2,7 +2,7 @@
 // Follows https://example.invalid : function calling with tool_choice "required",
 // thinking on, coordinates as integers in [0, 1000] of the screenshot, `answer` ends the run,
 // only the last 3 screenshots kept in the history.
-import { chat } from "./legacy-provider.js";
+import { chat, providerFor } from "./llm.js";
 import { Page } from "./cdp.js";
 import { toPage, withOverlayHidden } from "./page.js";
 
@@ -141,8 +141,7 @@ export async function runAgent({ tabId, action, settings, signal, onEvent = () =
 
       // Think
       onEvent({ kind: "think", step });
-      const choice = await chat(settings.hKey, {
-        model: settings.agentModel,
+      const choice = await chat(providerFor(settings, "agentModel"), {
         messages, tools: TOOLS, tool_choice: "required",
         temperature: 0.7, max_tokens: 4000,
         chat_template_kwargs: { enable_thinking: true },

@@ -7,6 +7,7 @@ import { createAgentCore } from './agent-core.js';
 import { headFocus } from './head-focus.js';
 import { browseFocusAt, confirmAction, GazeScroll, overlayFocusAt, preBlinkAction } from './overlay-selection.js';
 import { cameraErrorMessage } from './camera-errors.js';
+import { missingProviderMessage, providerReady, resolveProvider } from './providers.js';
 import { Onboarding } from './Onboarding.jsx';
 import './style.css';
 
@@ -25,16 +26,36 @@ const waitForVisible = () => document.hidden ? new Promise((resolve) => {
   check();
 }) : Promise.resolve(true);
 
-async function makeChat(provider, key, model, messages, tools) {
-  const isH = provider === 'h';
-  const url = isH ? 'https://example.invalid/v1/chat/completions' : 'https://openrouter.ai/api/v1/chat/completions';
-  const data = { model: model.trim() || (isH ? 'legacy-model-1' : 'openrouter/free'), messages, tools, tool_choice: 'required', max_tokens: 2000 };
-  if (isH) data.chat_template_kwargs = { enable_thinking: true };
-  const response = await CapacitorHttp.post({ url, headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' }, data, connectTimeout: 15000, readTimeout: 120000 });
-  if (response.status < 200 || response.status >= 300) throw new Error(`Model request failed (HTTP ${response.status}). Check your key, model and quota.`);
-  const body = typeof response.data === 'string' ? JSON.parse(response.data) : response.data;
-  if (!body?.choices?.[0]?.message) throw new Error('The model returned no response.');
-  return body.choices[0].message;
+async function makeChat(target, messages, tools, signal) {
+  if (!target?.url || !target.key || !target.model) {
+    throw new Error(target?.kind === 'modal'
+      ? 'Add your Modal API key, endpoint URL and model name.'
+      : 'Add a model API key for this session.');
+  }
+  const data = { model: target.model, messages, tools, tool_choice: 'required', max_tokens: 2000 };
+  if (target.thinking) data.chat_template_kwargs = { enable_thinking: true };
+  const headers = { Authorization: `Bearer ${target.key}`, 'Content-Type': 'application/json' };
+  for (let attempt = 0; ; attempt++) {
+    if (signal?.aborted) throw new DOMException('Stopped', 'AbortError');
+    let response;
+    try {
+      response = await CapacitorHttp.post({ url: target.url, headers, data, connectTimeout: 15000, readTimeout: 120000 });
+    } catch (error) {
+      if (signal?.aborted || error?.name === 'AbortError') throw error;
+      if (attempt < 4) { await wait(Math.min(30000, 4000 * 2 ** attempt)); continue; }
+      throw new Error(`${target.name} unreachable. Check the API key and endpoint.`);
+    }
+    if (response.status >= 200 && response.status < 300) {
+      const body = typeof response.data === 'string' ? JSON.parse(response.data) : response.data;
+      if (!body?.choices?.[0]?.message) throw new Error('The model returned no response.');
+      return body.choices[0].message;
+    }
+    if ((response.status === 429 || response.status >= 500) && attempt < 4) {
+      await wait(Math.min(30000, 4000 * 2 ** attempt));
+      continue;
+    }
+    throw new Error(`${target.name} request failed (HTTP ${response.status}). Check your key, model and quota.`);
+  }
 }
 
 function App() {
@@ -47,6 +68,10 @@ function App() {
   const [provider, setProvider] = useState('h');
   const [key, setKey] = useState(''); // session only; never saved in page storage
   const [model, setModel] = useState('');
+  const [modalKey, setModalKey] = useState(''); // session only, same as the legacy provider key
+  const [modalUrl, setModalUrl] = useState('');
+  const [modalModel, setModalModel] = useState('');
+  const credentials = { provider, key, model, modalKey, modalUrl, modalModel };
   const [task, setTask] = useState('');
   const [taskMenu, setTaskMenu] = useState(false);
   const [running, setRunning] = useState(false);
@@ -370,7 +395,7 @@ function App() {
     document.activeElement?.blur();
     if (runningRef.current) return;
     if (!native) { setStatus('Run this on the mobile app to use the browser assistant.'); return; }
-    if (!key.trim()) { setTask(requestedTask); setStatus('Add a model API key for this session.'); setSettings(true); return; }
+    if (!providerReady(credentials)) { setTask(requestedTask); setStatus(missingProviderMessage(credentials)); setSettings(true); return; }
     if (!requestedTask.trim()) { setStatus('Enter a task first.'); return; }
     setSettings(false); setTaskMenu(false); runningRef.current = true; setRunning(true);
     const abort = new AbortController(); controller.current = abort;
@@ -383,7 +408,7 @@ function App() {
       if (r) await Browser.frame({ x: r.left, y: r.top, width: r.width, height: r.height, visible: true });
       await wait(250);
       const outcome = await runAgent({ task: requestedTask.trim(), browser: Browser, core, signal: abort.signal, onStatus: setStatus,
-        chat: (messages, tools) => makeChat(provider, key.trim(), model, messages, tools),
+        chat: (messages, tools) => makeChat(resolveProvider(credentials), messages, tools, abort.signal),
         confirm: async (question) => (await ask(question, ['Yes', 'No'])) === 'Yes',
         ask: async (question, options) => await ask(question, options),
       });
@@ -508,9 +533,19 @@ function App() {
     {settings && <div className="sheet" role="dialog" aria-modal="true" aria-label="Task and settings"><div className="sheet-head"><h1>Ask Glance</h1><button className="plain" onClick={() => setSettings(false)}>Close</button></div>
       <p>Start a task to share the current website address and screenshots with the model provider. Screenshots may contain private information. The camera stays on this device.</p>
       <label>Task<textarea rows="3" value={task} onChange={(e) => setTask(e.target.value)} placeholder="What would you like to do?" /></label>
-      <label>Model provider<select value={provider} onChange={(e) => { setProvider(e.target.value); setKey(''); setModel(''); }}><option value="h">legacy provider</option><option value="openrouter">OpenRouter</option></select></label>
-      <label>API key <span>(kept only until the app closes)</span><input type="password" autoComplete="off" value={key} onChange={(e) => setKey(e.target.value)} /></label>
-      <label>Model <span>(optional)</span><input value={model} onChange={(e) => setModel(e.target.value)} placeholder={provider === 'h' ? 'legacy-model-1' : 'openrouter/free'} /></label>
+      <label>Model provider<select value={provider} onChange={(e) => {
+        const next = e.target.value;
+        if (next !== 'modal' && provider !== 'modal' && next !== provider) { setKey(''); setModel(''); }
+        setProvider(next);
+      }}><option value="h">legacy provider</option><option value="modal">Modal</option><option value="openrouter">OpenRouter</option></select></label>
+      <p>legacy provider is the agent. A Modal API key runs it when the legacy provider key is empty, and whenever Modal is selected. Keys stay in memory until the app closes.</p>
+      {provider !== 'modal' && <>
+        <label>{provider === 'openrouter' ? 'OpenRouter' : 'legacy provider'} API key <span>(kept only until the app closes)</span><input type="password" autoComplete="off" value={key} onChange={(e) => setKey(e.target.value)} /></label>
+        <label>Model <span>(optional)</span><input value={model} onChange={(e) => setModel(e.target.value)} placeholder={provider === 'h' ? 'legacy-model-1' : 'openrouter/free'} /></label>
+      </>}
+      <label>Modal API key <span>(wk-….ws-…, kept only until the app closes)</span><input type="password" autoComplete="off" value={modalKey} onChange={(e) => setModalKey(e.target.value)} /></label>
+      <label>Modal endpoint URL<input type="url" autoComplete="off" value={modalUrl} onChange={(e) => setModalUrl(e.target.value)} placeholder="https://your-model.us-west.modal.direct" /></label>
+      <label>Modal model<input autoComplete="off" value={modalModel} onChange={(e) => setModalModel(e.target.value)} placeholder="model id from the Modal dashboard" /></label>
       <p>Approvals are required before the assistant clicks, types or navigates. Some websites do not accept automated input.</p>
       <button onClick={() => direct('head')}>Head motion {headEnabled ? 'On' : 'Off'}</button><p>Optional head movement helps steer focus. Turning it on or off does not select or navigate; gaze and eye selection remain available in either mode.</p>
       <button onClick={openEyeSetup}>Replay eye setup</button>
