@@ -1,6 +1,7 @@
 import { TripleBlinkDetector } from "./blinks";
 import { selectPreBlinkCell } from "./eyeSelection.js";
 import { ReleaseBlinkDetector } from "./releaseBlink.js";
+import { openCamera } from "./cameraSession.js";
 import { playCellTone } from "./sound";
 import { PICK_SOUND_GATE_MS, playConfirm, startBuildUp, stopBuildUp } from "./pickSound";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -154,6 +155,8 @@ export function useGaze(opts: UseGazeOptions = {}) {
   const video = useRef<HTMLVideoElement | null>(null);
   const stream = useRef<MediaStream | null>(null);
   const alive = useRef(false);
+  const generation = useRef(0);
+  const starting = useRef(false);
   const cb = useRef(onGaze);
   cb.current = onGaze;
   const smoothOpts = useRef(smoothing);
@@ -291,40 +294,51 @@ export function useGaze(opts: UseGazeOptions = {}) {
   }, []);
 
   const start = useCallback(async () => {
-    if (backend.current) return;
+    if (backend.current || starting.current) return;
+    starting.current = true;
+    const current = ++generation.current;
+    const isCurrent = () => generation.current === current;
     setStatus("loading"); setError(null);
     try {
       setProgress("camera");
-      const v = document.createElement("video");
-      v.muted = true; v.playsInline = true;
-      const s = await navigator.mediaDevices.getUserMedia({
-        video: { width: { ideal: 640 }, height: { ideal: 480 }, facingMode: "user" }, audio: false,
-      });
-      v.srcObject = s; await v.play();
-      video.current = v; stream.current = s;
+      const camera = await openCamera(navigator.mediaDevices, () => document.createElement("video"), isCurrent);
+      if (!camera) return;
+      if (!isCurrent()) { camera.stream.getTracks().forEach((track) => track.stop()); return; }
+      video.current = camera.video; stream.current = camera.stream;
 
       setProgress("model");
       const baseUrl = modelBaseUrl ?? new URL(".", document.baseURI).toString();
       const b = await createMainBackend(baseUrl);
+      if (!isCurrent()) { b.dispose(); return; }
       backend.current = b;
 
       alive.current = true;
       const loop = async () => {
-        if (!alive.current) return;
+        if (!alive.current || !isCurrent()) return;
         const vid = video.current;
-        if (vid && vid.readyState >= 2 && vid.videoWidth && !fitting.current) {
-          const r = await b.step(convertVideoFrameToImageData(vid), vid.currentTime);
-          if (r && alive.current) handle(r);
+        try {
+          if (vid && vid.readyState >= 2 && vid.videoWidth && !fitting.current) {
+            const r = await b.step(convertVideoFrameToImageData(vid), vid.currentTime);
+            if (r && alive.current && isCurrent()) handle(r);
+          }
+        } catch (e) {
+          if (isCurrent()) {
+            generation.current++; starting.current = false; calibrating.current = false; fitting.current = false;
+            stopInternal(); calibratedRef.current = false; setCalibrated(false);
+            setError(e as Error); setStatus("error");
+          }
+          return;
         }
-        if (alive.current) (vid as any)?.requestVideoFrameCallback ? (vid as any).requestVideoFrameCallback(loop) : requestAnimationFrame(loop);
+        if (alive.current && isCurrent()) (vid as any)?.requestVideoFrameCallback ? (vid as any).requestVideoFrameCallback(loop) : requestAnimationFrame(loop);
       };
       loop();
       setProgress("ready");
       setStatus("ready");
     } catch (e) {
+      if (!isCurrent()) return;
       stopInternal();
       setError(e as Error); setStatus("error");
-    }
+    } finally { if (isCurrent()) starting.current = false; }
   }, [handle, modelBaseUrl]);
 
   const stopInternal = () => {
@@ -336,8 +350,10 @@ export function useGaze(opts: UseGazeOptions = {}) {
 
   /** Wait until the face has been continuously visible for `ms`. */
   const waitForFace = useCallback(async (ms = 800, timeout = 30_000) => {
+    const current = generation.current;
     const t0 = performance.now(); let since = 0;
     while (performance.now() - t0 < timeout) {
+      if (generation.current !== current) return false;
       const r = raw.current;
       if (r && r.face && r.open && performance.now() - r.t < 500) { since ||= performance.now(); if (performance.now() - since >= ms) return true; }
       else since = 0;
@@ -346,16 +362,19 @@ export function useGaze(opts: UseGazeOptions = {}) {
     return false;
   }, []);
 
-  const captureAt = async (p: GazePoint, show: CalibrationShow, validate: boolean, info?: CalibrationInfo, ready?: Promise<unknown>) => {
+  const captureAt = async (p: GazePoint, show: CalibrationShow, validate: boolean, check: () => void, info?: CalibrationInfo, ready?: Promise<unknown>) => {
+    check();
     const b = backend.current!;
     show(p, validate ? "validate-settle" : "settle", info);
     await Promise.all([sleep(validate ? VALIDATE_SETTLE_MS : SETTLE_MS), ready]); // `ready`: the fit, overlapped with the first check
+    check();
     show(p, validate ? "validate-capture" : "capture", info);
     if (!validate) b.begin(p.x, p.y);
     const preds: [number, number][] = [];
     const t0 = performance.now(); let n = 0;
     while (true) {
       await sleep(40);
+      check();
       const r = raw.current; const el = performance.now() - t0;
       if (r && r.open && performance.now() - r.t < 300) {
         if (validate) preds.push([r.x, r.y]);
@@ -371,15 +390,18 @@ export function useGaze(opts: UseGazeOptions = {}) {
   };
 
   /** Follow the dot along a line, labelling every frame with where the dot was LAG_MS ago. */
-  const traceLine = async (s: Extract<PlanStep, { kind: "path" }>, show: CalibrationShow, info: CalibrationInfo) => {
+  const traceLine = async (s: Extract<PlanStep, { kind: "path" }>, show: CalibrationShow, info: CalibrationInfo, check: () => void) => {
+    check();
     const b = backend.current!;
     show(s.from, "settle", info);
     await sleep(LEAD_MS);
+    check();
     show(s.from, "trace", { ...info, to: s.to, ms: s.ms });
     const t0 = performance.now();
     b.beginStream((now) => laggedTarget(s, now - t0, LAG_MS));
     while (performance.now() - t0 < s.ms + LAG_MS) {
       await sleep(40);
+      check();
       const r = raw.current;
       if (r && r.open && r.distance > 0 && performance.now() - r.t < 300) distSamples.current.push(r.distance);
     }
@@ -394,6 +416,11 @@ export function useGaze(opts: UseGazeOptions = {}) {
     async (show: CalibrationShow): Promise<CalibrationResult> => {
       const b = backend.current;
       if (!b) throw new Error("Call start() before calibrate()");
+      if (calibrating.current) throw new Error("Calibration is already in progress");
+      const current = generation.current;
+      const check = () => {
+        if (generation.current !== current || backend.current !== b) throw new DOMException("Calibration cancelled", "AbortError");
+      };
       calibrating.current = true;
       try {
         b.reset(); calibratedRef.current = false; setCalibrated(false);
@@ -401,14 +428,16 @@ export function useGaze(opts: UseGazeOptions = {}) {
         const steps = CALIBRATION_PLAN.length;
         let at: GazePoint | null = null;
         for (let i = 0; i < steps; i++) {
+          check();
           const st = CALIBRATION_PLAN[i], info = { step: i, steps };
           const a = stepStart(st);
           if (at && Math.hypot(at.x - a.x, at.y - a.y) > 1e-6) {
             show(at, "travel", { ...info, to: a, ms: HOP_MS });
             await sleep(HOP_MS);
+            check();
           }
-          if (st.kind === "point") await captureAt(st.at, show, false, info);
-          else await traceLine(st, show, info);
+          if (st.kind === "point") await captureAt(st.at, show, false, check, info);
+          else await traceLine(st, show, info, check);
           at = stepEnd(st);
         }
         // Fit while the first check dot is already on screen, so there is no "Fitting…" dead time.
@@ -416,12 +445,17 @@ export function useGaze(opts: UseGazeOptions = {}) {
         fitting.current = true;
         const t0 = performance.now();
         const fitP = new Promise<{ targets: number; samples: number }>((res, rej) => {
-          setTimeout(() => b.fit().then(res, rej).finally(() => { fitting.current = false; }), 50); // let the dot paint first
+          setTimeout(() => {
+            try { check(); } catch (error) { rej(error); return; }
+            b.fit().then(res, rej).finally(() => { if (generation.current === current) fitting.current = false; });
+          }, 50); // let the dot paint first
         });
+        void fitP.catch(() => {}); // cancellation can finish the capture before the fit settles
         filter.current.reset();
         const preds: [number, number][][] = [];
-        for (const [i, p] of VALIDATION_POINTS.entries()) preds.push(await captureAt(p, show, true, { step: steps, steps }, i === 0 ? fitP : undefined));
+        for (const [i, p] of VALIDATION_POINTS.entries()) preds.push(await captureAt(p, show, true, check, { step: steps, steps }, i === 0 ? fitP : undefined));
         const fit = await fitP;
+        check();
         console.debug(`[react-gaze] fit: ${fit.samples} frames, ${Math.round(performance.now() - t0)} ms (incl. first check dot)`);
         show(null, "fitting", { step: steps, steps });
         const sc = scoreValidation(VALIDATION_POINTS, preds, innerWidth, innerHeight);
@@ -433,7 +467,7 @@ export function useGaze(opts: UseGazeOptions = {}) {
         setStatus(accepted ? "tracking" : "ready");
         return { hits, total: perPoint.length, quality, samples: fit.samples, errorPx, perPoint };
       } finally {
-        calibrating.current = false; show(null, "fitting");
+        if (generation.current === current) { calibrating.current = false; show(null, "fitting"); }
       }
     }, []);
 
@@ -452,6 +486,7 @@ export function useGaze(opts: UseGazeOptions = {}) {
   }, []);
 
   const stop = useCallback(() => {
+    generation.current++; starting.current = false; calibrating.current = false; fitting.current = false;
     stopInternal();
     setStatus("idle"); setGaze(null); setCalibrated(false); calibratedRef.current = false; raw.current = null;
     setQuadrant(null); quadRef.current = null; blink.current = null; setBlinkProgress(0); setSelected(null);
