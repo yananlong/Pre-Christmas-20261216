@@ -713,7 +713,7 @@ export function GazeCalibration({
           <p style={{ fontSize: 14, opacity: 0.85, marginBottom: 6 }}>
             <span style={{ color: SKY }}>○</span> where the check dot was · <span style={{ color: GREEN }}>●</span> where the tracker thought you looked · <span style={{ color: "#facc15" }}>●</span> <b>your gaze right now</b> — look around to try it.
           </p>
-          <p style={{ fontSize: 14, opacity: 0.85, marginTop: 0 }}>Keep a similar position and distance while you use Glance.</p>
+          <p style={{ fontSize: 14, opacity: 0.85, marginTop: 0 }}>Keep a similar position and distance while you use Wink Wink, Nudge Nudge.</p>
           {result.quality === "poor" && <p>Try again with your head still, more even lighting, and no glare on your glasses.</p>}
           {!usable && <p role="alert">No usable eye data was found. Please recalibrate before continuing.</p>}
           <p style={{ marginBottom: 0 }}>

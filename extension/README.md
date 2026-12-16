@@ -1,4 +1,4 @@
-# Glance: browse with your eyes (Chrome extension)
+# Wink Wink, Nudge Nudge: browse with your eyes (Chrome extension)
 
 A side-panel extension for any Chromium browser (Chrome, Edge, Brave, Arc, Opera). You calibrate webcam eye tracking on the page you're on. Then you pick one of **4 or 9 actions** with a look and a long blink, and an **H Company Holo agent** carries out the action on the page with trusted clicks, typing, keys, scrolling and drags, much like Playwright. **Mistral Voxtral** narrates onboarding and calibration, which you can mute, and transcribes spoken tasks.
 
@@ -17,7 +17,7 @@ For the team. Set it up once, and every change pushed to the branch reaches your
 3. **Start the updater** and leave it running in a terminal: `npm run live`. It builds now, then checks for new commits every minute. When there are some, it pulls them and rebuilds. Editing your keys file also triggers a rebuild.
 4. **In Chrome, once:** open `chrome://extensions`, turn on **Developer mode**, click **Load unpacked** and pick `extension/dist`.
 
-After a rebuild, Glance reloads itself the next time its side panel is closed. If the panel is open, a black bar offers **Update now**. It never reloads on its own while you use it, because a reload switches the camera off and loses the calibration. If you have local edits, the updater says so and skips pulling.
+After a rebuild, Wink Wink, Nudge Nudge reloads itself the next time its side panel is closed. If the panel is open, a black bar offers **Update now**. It never reloads on its own while you use it, because a reload switches the camera off and loses the calibration. If you have local edits, the updater says so and skips pulling.
 
 `npm run pack` refuses to run while `keys.local.js` exists, so your keys can't end up in the committed release zip. For a private zip with your keys, run `PACK_OUT=release/local npm run pack` (that folder is gitignored).
 
@@ -28,7 +28,7 @@ After a rebuild, Glance reloads itself the next time its side panel is closed. I
 1. Download [`release/glance.zip`](release/glance.zip) and unzip it.
 2. Open `chrome://extensions` (or `edge://extensions` / `brave://extensions`) and turn on **Developer mode**.
 3. Click **Load unpacked** and pick the unzipped folder.
-4. Pin Glance and click its icon to open the side panel.
+4. Pin Wink Wink, Nudge Nudge and click its icon to open the side panel.
 
 [`release/glance.crx`](release/glance.crx) is the same build, signed. Chromium browsers block CRX files from outside the Web Store unless a policy allows them, so the zip route above is the reliable one. The CRX is useful for managed installs (`ExtensionInstallAllowlist` / `ExtensionInstallSources`) and as the base of a Web Store upload.
 
@@ -46,7 +46,7 @@ The first time you open the panel, onboarding walks you through these steps, wit
 | --- | --- |
 | Long blink (~0.4 s) | Arm a tile, run the armed tile, stop a run, or pick an answer |
 | Double blink | Show or hide the grid on the page (turns **Use** on when Eyes is off) |
-| Triple blink, then speak | Spoken task: Voxtral transcribes it, Glance reads it back and waits for a long-blink Yes / No |
+| Triple blink, then speak | Spoken task: Voxtral transcribes it, Wink Wink, Nudge Nudge reads it back and waits for a long-blink Yes / No |
 
 | In the panel | What it does |
 | --- | --- |

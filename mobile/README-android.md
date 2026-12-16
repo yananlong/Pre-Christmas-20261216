@@ -1,6 +1,6 @@
 # Android app
 
-Glance's Android app embeds its browser in a separate native `WebView`. The
+Wink Wink, Nudge Nudge's Android app embeds its browser in a separate native `WebView`. The
 React app shell and the browser do not share a JavaScript bridge: a website
 cannot call Capacitor plugins or read the provider key held by the app shell.
 An optional Android overlay session can display action tiles over another app.
@@ -56,7 +56,7 @@ checkout. It verifies the downloaded file's SHA-256 before using it.
 1. Open a HTTPS site, rotate the device, scroll the app if needed, and use the
    browser back control. The browser surface should stay aligned with its
    visible pane.
-2. Try an HTTP address. Glance should reject it. HTTPS pages that redirect to
+2. Try an HTTP address. Wink Wink, Nudge Nudge should reject it. HTTPS pages that redirect to
    HTTP, request camera/microphone access, or try to open a popup should also
    be blocked.
 3. On first launch follow eye setup: grant camera access, position your face,
@@ -70,12 +70,12 @@ checkout. It verifies the downloaded file's SHA-256 before using it.
    are legible. Background and foreground the app to check that the browser
    surface returns in the same position.
 5. Grant **Display over other apps** from the app's Android settings screen,
-   then start the overlay from Glance. The persistent notification contains
+   then start the overlay from Wink Wink, Nudge Nudge. The persistent notification contains
    a Stop action.
 6. To enable cross-app controls, open Android Accessibility settings and
-   explicitly enable **Glance app detection and gestures**. Switch
-   to another app. Glance should clear the old tiles, pause, and ask whether to
-   use Glance in the newly identified app. Choose **Keep paused** and confirm
+   explicitly enable **Wink Wink, Nudge Nudge app detection and gestures**. Switch
+   to another app. Wink Wink, Nudge Nudge should clear the old tiles, pause, and ask whether to
+   use Wink Wink, Nudge Nudge in the newly identified app. Choose **Keep paused** and confirm
    no actions are sent. Start a fresh overlay session and choose **Use in this
    app**. The prompt also supports eye holds: look left for Use and right for
    Keep paused. In browsing mode the overlay splits the screen into four
@@ -158,7 +158,7 @@ earlier node ids, and that stopping the overlay makes every call return
   subscribes only to window-state events, which give source package names, and
   sends only explicitly confirmed scroll, Back or node actions. A gaze dwell in
   browsing can send a scroll, while Back requires deliberate confirmation. When a foreground
-  package changes, Glance pauses, discards old tiles and held nodes, and asks
+  package changes, Wink Wink, Nudge Nudge pauses, discards old tiles and held nodes, and asks
   before binding the newly detected app. If the service is disconnected or
   cannot identify a package, it fails closed. An event's package is its source,
   not a guaranteed foreground query: delayed, absent, or non-activity events can
@@ -196,5 +196,5 @@ earlier node ids, and that stopping the overlay makes every call return
 - The declared minimum is API 24, but this environment has no attached Android
   device, so overlay permission flows, package-change events, OEM WebView
   differences, camera behavior, and visual alignment still need hardware
-  testing. Protected apps may hide overlays or reject injected gestures; Glance
+  testing. Protected apps may hide overlays or reject injected gestures; Wink Wink, Nudge Nudge
   does not bypass those platform protections.

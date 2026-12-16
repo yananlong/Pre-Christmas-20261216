@@ -1,10 +1,10 @@
 <div align="center">
 
-<img src="extension/public/icons/glance.svg" width="96" alt="Glance logo: a paper squircle with a thin ink eye">
+<img src="extension/public/icons/glance.svg" width="96" alt="Wink Wink, Nudge Nudge logo: a paper squircle with a thin ink eye">
 
-# Glance
+# Wink Wink, Nudge Nudge
 
-**Glance lets people use the web with only their eyes and no hands or voice needed.**
+**Wink Wink, Nudge Nudge lets people use the web with only their eyes and no hands or voice needed.**
 
 A Chrome extension · webcam eye tracking · [H Company Holo](https://hcompany.ai) agents · [Mistral Voxtral](https://mistral.ai) voice
 
@@ -12,15 +12,15 @@ Built at the H Company hackathon in London on 28 November 2026, where it placed 
 
 </div>
 
-![Glance over a Wikipedia article. Four large tiles (What can I do?, Search the site, Scroll down, Main button) sit over the blurred page. The side panel on the right lists the same four actions.](docs/redesign/onboarding/after/13-main-view.png)
+![Wink Wink, Nudge Nudge over a Wikipedia article. Four large tiles (What can I do?, Search the site, Scroll down, Main button) sit over the blurred page. The side panel on the right lists the same four actions.](docs/redesign/onboarding/after/13-main-view.png)
 
-<sub>Glance's four-tile view with the side panel, rendered by the simulator in `extension/sim` with a stand-in for the camera.</sub>
+<sub>The four-tile view with the side panel, rendered by the simulator in `extension/sim` with a stand-in for the camera.</sub>
 
-**Launch film (47 s):** [watch it here](docs/video/glance-launch-16x9.mp4). It shows Glance booking a train ticket with only the eyes. It's made in Remotion from the real Glance board, in [`video/`](video/).
+**Launch film (47 s):** [watch it here](docs/video/glance-launch-16x9.mp4). It shows Wink Wink, Nudge Nudge booking a train ticket with only the eyes. It's made in Remotion from the real Wink Wink, Nudge Nudge board, in [`video/`](video/).
 
 ---
 
-## Glance in one minute
+## Wink Wink, Nudge Nudge in one minute
 
 | | |
 |---|---|
@@ -40,7 +40,7 @@ Built at the H Company hackathon in London on 28 November 2026, where it placed 
 
 ## Contents
 
-[Why we built it](#why-we-built-it) · [What Glance does](#what-glance-does) · [Tech stack](#tech-stack) · [How it works for the user](#how-it-works-for-the-user) · [Design language](#design-language) · [Under the hood](#under-the-hood) · [Build it, run it, test it](#build-it-run-it-test-it) · [Repository map](#repository-map) · [How the project grew](#how-the-project-grew) · [Credits and team](#credits-and-team) · [Limits](#limits) · [Glossary](#glossary)
+[Why we built it](#why-we-built-it) · [What Wink Wink, Nudge Nudge does](#what-wink-wink-nudge-nudge-does) · [Tech stack](#tech-stack) · [How it works for the user](#how-it-works-for-the-user) · [Design language](#design-language) · [Under the hood](#under-the-hood) · [Build it, run it, test it](#build-it-run-it-test-it) · [Repository map](#repository-map) · [How the project grew](#how-the-project-grew) · [Credits and team](#credits-and-team) · [Limits](#limits) · [Glossary](#glossary)
 
 ---
 
@@ -50,20 +50,20 @@ Built at the H Company hackathon in London on 28 November 2026, where it placed 
 
 **Our approach.** We turn the webcam a laptop already has into an eye tracker that runs inside the browser. Webcam gaze is coarse so we never ask the eyes to point. The page gets four or nine big tiles and a long blink picks one. H Company's Holo reads the page and suggests what you can do there. When you pick a tile Holo does the work with real clicks and typing. It asks short questions when it needs details and it always asks before it books or buys or sends.
 
-**The result.** Glance is a working Chrome extension. You set it up in about a minute and calibrate in about 40 seconds. After that a hotel search in Lisbon is a few looks and blinks. You answer the questions Holo asks about dates and guests and budget, you watch every step, and you say Yes or No before anything final.
+**The result.** Wink Wink, Nudge Nudge is a working Chrome extension. You set it up in about a minute and calibrate in about 40 seconds. After that a hotel search in Lisbon is a few looks and blinks. You answer the questions Holo asks about dates and guests and budget, you watch every step, and you say Yes or No before anything final.
 
-**The impact.** Glance gives people with limited hand function and speech independent access to the websites they already use. It runs on a standard laptop webcam, with no specialist eye-tracking hardware.
+**The impact.** Wink Wink, Nudge Nudge gives people with limited hand function and speech independent access to the websites they already use. It runs on a standard laptop webcam, with no specialist eye-tracking hardware.
 
 ---
 
-## What Glance does
+## What Wink Wink, Nudge Nudge does
 
 - **Sets up in two clicks, then by itself.** *Set up* and *Turn on camera* are the only clicks. Positioning, calibration and a practice pick follow hands-free. [Details below.](#setup)
 - **Turns gaze into a safe choice.** A look only highlights a tile. Picking takes a deliberate long blink, and starting an action takes a second one. A stray blink can never run anything.
 - **Suggests what you can do on the page.** Holo looks at a screenshot and a text summary of the current page and proposes 4 or 9 actions. Sites we have prepared (hotels, flights, shopping, video, maps and more) get better, scripted suggestions. Without a key the panel falls back to hand-written presets.
 - **Does the task for you.** The agent clicks, types, scrolls, drags and navigates in your real tab, through the Chrome DevTools Protocol. A ghost cursor and a status pill show each action before it happens.
 - **Asks instead of guessing.** For open-ended tasks Holo asks 3 to 5 short questions first, and your answers become tiles you can pick with a blink. Before anything that cannot be undone it asks Yes or No. Yes is the left half of the screen and No is the right half.
-- **Lets you speak a task.** Blink three times, say what you want, and Glance reads it back for a Yes or No before it runs.
+- **Lets you speak a task.** Blink three times, say what you want, and Wink Wink, Nudge Nudge reads it back for a Yes or No before it runs.
 - **Gives feedback you can sense with your eyes shut.** Holding your eyes shut dims the screen and a sound builds up. The pick lands with one strong white flash and a click. Eyelids let light through, so you know the blink counted. [More on this.](#design-language)
 - **Plays simple games.** Tiles for Tetris, Subway Surfers and Temple Run press the keys directly, with no agent in the loop, so a single blink feels instant.
 - **Runs without the extension.** A simulator shows the real panel and overlay in a tab. The mouse is the gaze and Space closes the eyes.
@@ -73,7 +73,7 @@ Built at the H Company hackathon in London on 28 November 2026, where it placed 
 
 ## Tech stack
 
-Glance is one Chrome extension. The webcam tells us where you look, the grid turns that into a choice, Holo carries the choice out and Voxtral gives it a voice.
+Wink Wink, Nudge Nudge is one Chrome extension. The webcam tells us where you look, the grid turns that into a choice, Holo carries the choice out and Voxtral gives it a voice.
 
 ```text
 webcam ──► MediaPipe + WebEyeTrack ──► gaze grid + long blink ──► Holo agent ──► clicks and typing in Chrome
@@ -104,7 +104,7 @@ A few gestures cover everything. A screen never reacts to raw gaze alone.
 | **Long blink** (about 0.4 s) | Arms the tile you are looking at. A second long blink on it runs it. When Holo asks a question, one long blink on an answer picks it. Tiles that press game keys fire on the first blink. |
 | **Two long blinks within 3 s** | Stops a running agent. One stray blink only shows a reminder. |
 | **Double blink** | Shows or hides the tiles so you can read the page. |
-| **Triple blink, then speak** | Starts a spoken task. Voxtral transcribes it and Glance reads it back for a Yes or No. |
+| **Triple blink, then speak** | Starts a spoken task. Voxtral transcribes it and Wink Wink, Nudge Nudge reads it back for a Yes or No. |
 
 ### Setup
 
@@ -129,10 +129,10 @@ These were taken with an earlier look of the tiles (white cards with corner mark
 
 | | |
 |:--|:--|
-| <img src="docs/readme/glance-hero.jpg" alt="Nine tiles over a hotel search page and the side panel listing the same nine actions suggested by Holo"><br>**Nine tiles.** Holo suggests nine actions for a hotel search page. The panel lists the same nine. | <img src="docs/readme/flow-3-arm.jpg" alt="The top-left tile is armed with a progress ring"><br>**Arm.** A long blink arms *Book a stay* and Glance reads it aloud. A second long blink runs it. |
+| <img src="docs/readme/glance-hero.jpg" alt="Nine tiles over a hotel search page and the side panel listing the same nine actions suggested by Holo"><br>**Nine tiles.** Holo suggests nine actions for a hotel search page. The panel lists the same nine. | <img src="docs/readme/flow-3-arm.jpg" alt="The top-left tile is armed with a progress ring"><br>**Arm.** A long blink arms *Book a stay* and Wink Wink, Nudge Nudge reads it aloud. A second long blink runs it. |
 | <img src="docs/readme/flow-4-ask.jpg" alt="Four answer tiles for the question: what budget per night"><br>**Answer.** Holo asks for missing details with `ask_choice`. The answers become tiles and one long blink picks one. | <img src="docs/readme/flow-5-run.jpg" alt="The agent cursor with a dark label points at See availability; a status pill at the top shows the current step"><br>**Watch it run.** The tiles step aside. A ghost cursor and a status pill show each action before it happens. |
 | <img src="docs/readme/flow-6-confirm.jpg" alt="Yes tiles on the left and No tiles on the right"><br>**Confirm.** Before checkout Holo must ask with `ask_user`. Yes is the left side and No is the right side. | <img src="docs/readme/flow-7-done.jpg" alt="The page with a status pill: ready at checkout, stopped before payment"><br>**Done.** Holo reports back in one line. It stops before payment and never types passwords or card details. |
-| <img src="docs/readme/flow-voice.jpg" alt="A listening pill with sound bars showing the transcribed task"><br>**Or say it.** A triple blink opens the microphone. Voxtral writes down the task and Glance asks Yes or No before it runs. | <img src="docs/readme/panel-run.png" width="300" alt="The run card shows answered questions as chat bubbles, completed steps with green ticks and a Yes or No question"><br>**The run as a chat.** Your answers are bubbles. Each agent step is a quiet line with a tick. |
+| <img src="docs/readme/flow-voice.jpg" alt="A listening pill with sound bars showing the transcribed task"><br>**Or say it.** A triple blink opens the microphone. Voxtral writes down the task and Wink Wink, Nudge Nudge asks Yes or No before it runs. | <img src="docs/readme/panel-run.png" width="300" alt="The run card shows answered questions as chat bubbles, completed steps with green ticks and a Yes or No question"><br>**The run as a chat.** Your answers are bubbles. Each agent step is a quiet line with a tick. |
 
 </details>
 
@@ -414,7 +414,7 @@ npm run watch     # rebuild on change, then hit ↻ on the extension card
 npm run pack      # build + release/glance.zip and a signed release/glance.crx
 ```
 
-Then open `chrome://extensions`, turn on **Developer mode**, click **Load unpacked**, pick `extension/dist`, pin Glance and click its icon to open the side panel.
+Then open `chrome://extensions`, turn on **Developer mode**, click **Load unpacked**, pick `extension/dist`, pin Wink Wink, Nudge Nudge and click its icon to open the side panel.
 
 You need an H Company key for suggestions and agents and a Mistral key for voice. Paste them in **Settings**, or for local builds copy `src/lib/keys.local.example.js` to `src/lib/keys.local.js` (git-ignored) and the build puts them in `dist/`. `npm run pack` refuses to run while that file exists, so keys cannot end up in a release zip.
 
@@ -447,7 +447,7 @@ cp src/lib/keys.local.example.js src/lib/keys.local.js   # paste your keys once
 npm run live                                              # builds now, then checks for new commits every minute
 ```
 
-Load `extension/dist` in Chrome once. After a rebuild Glance reloads itself the next time its side panel is closed. If the panel is open, a black bar offers **Update now**, because a reload switches the camera off and loses the calibration. If you have local edits the updater says so and skips pulling.
+Load `extension/dist` in Chrome once. After a rebuild Wink Wink, Nudge Nudge reloads itself the next time its side panel is closed. If the panel is open, a black bar offers **Update now**, because a reload switches the camera off and loses the calibration. If you have local edits the updater says so and skips pulling.
 
 ### Tests
 
@@ -473,7 +473,7 @@ The extension has its own hands-on reference in [`extension/README.md`](extensio
 | [`drafts/`](drafts/) | Earlier prototypes: the full-screen Ask/Tell app, the answer-board overlay, a calibration demo, two first extension drafts, and small Python scripts for the H Company API, a Voxtral playground and a Zendesk helper |
 | [`demo/`](demo/) | GazeShop, the first demo of the day with YOLO, Holo3 and EyeTrax. It needs a Python server. |
 | [`design/`](design/) | HTML visual explorations |
-| [`video/`](video/) | The launch film, made in Remotion with the real Glance board. Its sounds come from `video/scripts/make-sfx.py`. The parody train site's font and photo are kept local, so rendering needs them added. |
+| [`video/`](video/) | The launch film, made in Remotion with the real Wink Wink, Nudge Nudge board. Its sounds come from `video/scripts/make-sfx.py`. The parody train site's font and photo are kept local, so rendering needs them added. |
 | [`docs/video/`](docs/video/) | The finished launch film |
 | [`docs/readme/`](docs/readme/) | Images used in this README |
 | [`docs/PLAN.md`](docs/PLAN.md) | The original build plan. It describes a different architecture (a Node server and a mock retailer) and is kept for history. |
@@ -489,7 +489,7 @@ The extension has its own hands-on reference in [`extension/README.md`](extensio
 | 3 · Full-screen board | [`drafts/glance-demo`](drafts/glance-demo/), [`packages/glance-ui`](packages/glance-ui/) | Gaze fully in the browser with WebEyeTrack, an Ask and Tell board, several languages, voice and sound. The gesture grammar and the design system came from here. |
 | 4 · The extension | [`extension/`](extension/) | The same ideas as a side panel and a page overlay, with Holo agents that act on real sites and Voxtral voice. |
 | 5 · New setup and tile look | [`extension/`](extension/), [`docs/redesign/`](docs/redesign/onboarding/README.md) | Setup in two clicks, the overlay rebuilt as React components in Hyperlegible Sans, yes and no as halves, feedback for closed eyes, a simulator and self-updating team builds. |
-| 6 · Launch film | [`video/`](video/), [`docs/video/`](docs/video/) | A 47-second film of Glance booking a train on a parody site, built from the real board components. |
+| 6 · Launch film | [`video/`](video/), [`docs/video/`](docs/video/) | A 47-second film of Wink Wink, Nudge Nudge booking a train on a parody site, built from the real board components. |
 
 <details>
 <summary>Earlier prototype: the full-screen Ask/Tell board</summary>
@@ -523,9 +523,9 @@ Before the extension we built a full-screen board for asking and telling, with a
 
 ## Limits
 
-- Glance is designed for people with reliable control of eye movement and blinking. We have not yet evaluated it with patients or clinical users.
+- Wink Wink, Nudge Nudge is designed for people with reliable control of eye movement and blinking. We have not yet evaluated it with patients or clinical users.
 - People with restricted eye movement, for example vertical movement only, or unreliable blink control would need other selection methods, such as dwell selection or a single switch.
-- Webcam gaze is coarse. Glance picks between 4 or 9 regions and cannot point at a single link.
+- Webcam gaze is coarse. Wink Wink, Nudge Nudge picks between 4 or 9 regions and cannot point at a single link.
 - If you move your head or the window a lot you need to recalibrate. Calibration is lost when the side panel closes because the camera stops with it.
 - It works on websites only and not on the rest of the computer. Chrome's own pages and the Web Store cannot be scripted.
 - Holo can be slow or wrong on unfamiliar pages. On the free tier rate limits add waits, which the panel shows.
@@ -538,13 +538,13 @@ Before the extension we built a full-screen board for asking and telling, with a
 
 | Term | Meaning |
 |---|---|
-| **Tile** | One big choice on the grid. Glance shows 4 (2 × 2) or 9 (3 × 3) over the page. |
+| **Tile** | One big choice on the grid. Wink Wink, Nudge Nudge shows 4 (2 × 2) or 9 (3 × 3) over the page. |
 | **Long blink** | Eyes closed for about 0.4 s. It is deliberate, so it can be told apart from a natural blink. |
 | **Armed** | A tile after one long blink. A second long blink on it starts the action, and it disarms itself after 8 s. |
 | **Calibration** | A 40 second routine where you follow a dot, so the tracker learns where your eyes point on this screen. |
 | **Holo** | H Company's computer-use model. It reads screenshots and chooses clicks, typing and scrolling. |
 | **Voxtral** | Mistral's speech models, used to read steps aloud and to transcribe a spoken task. |
-| **CDP** | The Chrome DevTools Protocol. Glance uses it through `chrome.debugger` to send trusted clicks and keys and to take screenshots. |
+| **CDP** | The Chrome DevTools Protocol. Wink Wink, Nudge Nudge uses it through `chrome.debugger` to send trusted clicks and keys and to take screenshots. |
 | **Side panel** | Chrome's panel next to the page. It runs the camera, the tracker and the agent. |
 | **Overlay** | The tiles, calibration dot and agent cursor drawn on top of the page by the content script. |
 

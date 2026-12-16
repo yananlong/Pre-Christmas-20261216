@@ -34,17 +34,17 @@ const GONE = new Set(APP_GONE_REASONS);
 
 const REASON_TEXT = {
   foreground_mismatch: 'Instagram is no longer the foreground app.',
-  not_approved: 'Instagram is not approved in the Glance overlay.',
-  accessibility_disconnected: 'Glance\'s Accessibility service is off.',
+  not_approved: 'Instagram is not approved in the Wink Wink, Nudge Nudge overlay.',
+  accessibility_disconnected: 'Wink Wink, Nudge Nudge\'s Accessibility service is off.',
   package_not_allowed: 'The foreground app is not supported.',
   no_window: 'Android has no readable window right now.',
-  no_snapshot: 'There is no current screen reading; Glance must look again.',
-  snapshot_stale: 'The screen reading is out of date; Glance must look again.',
+  no_snapshot: 'There is no current screen reading; Wink Wink, Nudge Nudge must look again.',
+  snapshot_stale: 'The screen reading is out of date; Wink Wink, Nudge Nudge must look again.',
   node_not_found: 'That control is no longer on screen.',
   node_changed: 'That control changed after it was read; nothing was done.',
   action_not_supported: 'Instagram does not allow that action on this control.',
   dispatch_failed: 'Android could not carry out the action.',
-  invalid_request: 'Glance sent a request Android rejected.',
+  invalid_request: 'Wink Wink, Nudge Nudge sent a request Android rejected.',
 };
 
 function reasonText(status, reason) {

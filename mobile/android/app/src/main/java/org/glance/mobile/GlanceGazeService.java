@@ -72,7 +72,7 @@ public final class GlanceGazeService extends Service {
             running = false;
             starting = false;
             stopSelf(startId);
-            JSObjectMessage.emit("Android requires Glance to be visible and camera permission granted before it can keep gaze tracking active.");
+            JSObjectMessage.emit("Android requires Wink Wink, Nudge Nudge to be visible and camera permission granted before it can keep gaze tracking active.");
             return START_NOT_STICKY;
         }
         try {
@@ -94,8 +94,8 @@ public final class GlanceGazeService extends Service {
 
     private void createNotificationChannel() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return;
-        NotificationChannel channel = new NotificationChannel(CHANNEL_ID, "Glance gaze tracking", NotificationManager.IMPORTANCE_LOW);
-        channel.setDescription("Visible while Glance's user-started gaze tracker uses the camera.");
+        NotificationChannel channel = new NotificationChannel(CHANNEL_ID, "Wink Wink, Nudge Nudge gaze tracking", NotificationManager.IMPORTANCE_LOW);
+        channel.setDescription("Visible while Wink Wink, Nudge Nudge's user-started gaze tracker uses the camera.");
         NotificationManager manager = getSystemService(NotificationManager.class);
         if (manager != null) manager.createNotificationChannel(channel);
     }
@@ -106,8 +106,8 @@ public final class GlanceGazeService extends Service {
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         return new NotificationCompat.Builder(this, CHANNEL_ID)
                 .setSmallIcon(R.mipmap.ic_launcher)
-                .setContentTitle("Glance gaze tracking active")
-                .setContentText("The front camera is used on-device. Stop tracking from Glance or here.")
+                .setContentTitle("Wink Wink, Nudge Nudge gaze tracking active")
+                .setContentText("The front camera is used on-device. Stop tracking from Wink Wink, Nudge Nudge or here.")
                 .setCategory(NotificationCompat.CATEGORY_SERVICE)
                 .setPriority(NotificationCompat.PRIORITY_LOW)
                 .setOngoing(true)

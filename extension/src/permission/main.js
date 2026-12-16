@@ -8,8 +8,8 @@ root.innerHTML = `
   <div style="min-height:100vh;display:grid;place-items:center;padding:24px">
     <div class="glass card hero" style="max-width:440px">
       <div class="orb"></div>
-      <h1>Let Glance see you</h1>
-      <p class="lead">Glance uses your webcam to follow your eyes and your microphone for dictation.
+      <h1>Let Wink Wink, Nudge Nudge see you</h1>
+      <p class="lead">Wink Wink, Nudge Nudge uses your webcam to follow your eyes and your microphone for dictation.
         Video and audio stay on this computer, except dictation clips, which go to Mistral Voxtral for transcription.</p>
       <button class="btn primary" id="go">Allow camera &amp; microphone</button>
       <p class="muted" id="msg" style="margin-top:12px"></p>
@@ -24,7 +24,7 @@ async function ask() {
     try { s = await navigator.mediaDevices.getUserMedia({ video: true, audio: true }); }
     catch { s = await navigator.mediaDevices.getUserMedia({ video: true }); } // no microphone attached
     s.getTracks().forEach((t) => t.stop());
-    msg.textContent = "All set. You can close this tab; Glance is ready in the side panel.";
+    msg.textContent = "All set. You can close this tab; Wink Wink, Nudge Nudge is ready in the side panel.";
     chrome.runtime.sendMessage({ glance: true, type: "perm-granted" }).catch(() => {});
     setTimeout(() => window.close(), 1500);
   } catch (e) {

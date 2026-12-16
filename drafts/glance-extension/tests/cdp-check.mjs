@@ -1,4 +1,4 @@
-// Automated check for the Glance extension in headless Chrome, over the Chrome DevTools Protocol.
+// Automated check for the Wink Wink, Nudge Nudge extension in headless Chrome, over the Chrome DevTools Protocol.
 // No puppeteer: raw CDP over WebSocket (Node >= 22 has a global WebSocket).
 //
 //   1. serve tests/page.html:        python3 -m http.server 8931 --directory tests

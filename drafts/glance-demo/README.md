@@ -1,6 +1,6 @@
-# Glance: Ask / Tell eye-gaze UI
+# Wink Wink, Nudge Nudge: Ask / Tell eye-gaze UI
 
-Glance lets someone with MND use a website with their eyes. The first screen has two choices:
+Wink Wink, Nudge Nudge lets someone with MND use a website with their eyes. The first screen has two choices:
 
 - **Ask**: the agent suggests actions on the page, the user confirms one, and the agent does it with its steps visible.
 - **Tell**: the agent suggests what to say from the page facts. The user can **add a feeling** if they want, then sends.

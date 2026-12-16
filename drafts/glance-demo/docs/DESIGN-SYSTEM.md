@@ -1,4 +1,4 @@
-# Glance design system
+# Wink Wink, Nudge Nudge design system
 
 These are the rules every screen follows. If something new doesn't fit them, change the rules here first.
 

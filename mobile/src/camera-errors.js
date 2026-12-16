@@ -2,7 +2,7 @@ export function cameraErrorMessage(error) {
   switch (error?.name) {
     case 'NotAllowedError':
     case 'SecurityError':
-      return 'Camera access was not allowed. Allow Camera for Glance in Android app settings, then try again.';
+      return 'Camera access was not allowed. Allow Camera for Wink Wink, Nudge Nudge in Android app settings, then try again.';
     case 'NotFoundError':
     case 'OverconstrainedError':
       return 'No usable front camera was found. Check the camera and try again.';

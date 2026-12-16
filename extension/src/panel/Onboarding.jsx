@@ -32,7 +32,7 @@ const PRACTICE = [
 
 const LINES = {
   hello: PRERENDERED.welcome,
-  camera: "Glance needs your camera to see where you look. The video stays on this computer.",
+  camera: "Wink Wink, Nudge Nudge needs your camera to see where you look. The video stays on this computer.",
   position: "Sit about an arm's length from the screen, with light on your face.",
   calibrate: "Follow the black dot on the page with your eyes. Keep your head still.",
   retry: "That was hard to follow. Let's try once more.",
@@ -114,7 +114,7 @@ export function Onboarding({ s, update, gaze, ctl, onClose }) {
         <Screen
           art={<CameraArt />}
           title="Turn on the camera"
-          body="Glance watches where your eyes point. The video stays on this computer. Nothing is recorded or sent."
+          body="Wink Wink, Nudge Nudge watches where your eyes point. The video stays on this computer. Nothing is recorded or sent."
           error={ctl.camError ? "The camera wasn't allowed. Turn on camera and choose Allow in the new tab." : gaze.error ? "The camera didn't start. Check that no other app is using it." : null}
           action={<button ref={primary} className="btn primary block ob-go" onClick={turnOn} disabled={gaze.status === "loading"}>{gaze.status === "loading" ? "Starting…" : "Turn on camera"}</button>}
           link={<button className="ob-link" onClick={later}>Set up later</button>}
@@ -134,7 +134,7 @@ export function Onboarding({ s, update, gaze, ctl, onClose }) {
         <Screen
           art={<Ring value={ctl.calProgress} done={ctl.calProgress >= 1} />}
           title={ctl.calProgress >= 1 ? "Calibrated" : "Follow the dot"}
-          body={ctl.calProgress >= 1 ? "Glance knows where you're looking." : "Watch the black dot on the page as it moves. Keep your head still."}
+          body={ctl.calProgress >= 1 ? "Wink Wink, Nudge Nudge knows where you're looking." : "Watch the black dot on the page as it moves. Keep your head still."}
         />
       )}
 
@@ -142,8 +142,8 @@ export function Onboarding({ s, update, gaze, ctl, onClose }) {
         <Screen
           art={<Ring value={0} />}
           title="Let's try that again"
-          body={why === "face" ? "Glance lost sight of your face. Check the light and sit facing the screen."
-            : why === "no-page" ? "This page can't show the dot. Glance will open another one."
+          body={why === "face" ? "Wink Wink, Nudge Nudge lost sight of your face. Check the light and sit facing the screen."
+            : why === "no-page" ? "This page can't show the dot. Wink Wink, Nudge Nudge will open another one."
             : why === "camera" ? "The camera isn't on yet."
             : "Your eyes were hard to follow. Sit still and watch the dot, not the page."}
           action={<button ref={primary} className="btn primary block ob-go" onClick={() => { if (why === "no-page") ctl.openSite(SETUP_PAGE); setStep(why === "camera" ? "camera" : "position"); }}>Try again</button>}

@@ -1,4 +1,4 @@
-// Glance background service worker.
+// Wink Wink, Nudge Nudge background service worker.
 //  - toolbar icon click  → toggle the board in the active tab
 //  - Alt+G (manifest "commands") → same
 //  - "glance:say" messages from content scripts → logged here; this is the backend hook

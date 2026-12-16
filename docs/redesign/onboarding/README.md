@@ -18,7 +18,7 @@ This folder packages the new setup flow for the side panel. It is the part of th
 
 | What happened | Principle | Fix |
 |---|---|---|
-| Two API keys on screen 2, before anything works. The copy says "chrome.storage.local", "Holo" and "Voxtral". | Speak the user's language. Ask for information when it is needed, not up front. | Keys are gone from setup. Glance asks for a key the first time an agent needs one. |
+| Two API keys on screen 2, before anything works. The copy says "chrome.storage.local", "Holo" and "Voxtral". | Speak the user's language. Ask for information when it is needed, not up front. | Keys are gone from setup. Wink Wink, Nudge Nudge asks for a key the first time an agent needs one. |
 | Back, Skip and a primary button on every screen. Skip looks as important as Continue. | One clear next step. | One full-width button at the bottom. A quiet text link to leave. |
 | Raw system state: "Status: tracking", "9/9 · good", and an orange "Not calibrated" chip during setup. | Show status in plain words. Don't warn about something the user hasn't had a chance to do yet. | The title says what to do: "Move a little closer", "Hold still", "Follow the dot". No chip during setup. |
 | On a new tab, calibration stops and asks you to pick one of four websites. | Prevent errors instead of reporting them. | Setup opens a calm page by itself. |

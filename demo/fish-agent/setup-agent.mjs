@@ -30,7 +30,7 @@ if (agentId) {
   await call("PATCH", `/agents/${agentId}/config`, config);
   console.log("updated agent", agentId);
 } else {
-  const created = await call("POST", "/agents", { name: "Glance voiceover guide", config });
+  const created = await call("POST", "/agents", { name: "Wink Wink, Nudge Nudge voiceover guide", config });
   agentId = created.agent_id;
   writeFileSync(stateFile, JSON.stringify({ agent_id: agentId }, null, 2) + "\n");
   console.log("created agent", agentId);

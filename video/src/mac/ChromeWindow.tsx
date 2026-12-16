@@ -1,7 +1,7 @@
 import React from "react";
 
 // A Chrome window on the Mac: tab strip with traffic lights, toolbar with the address bar, then the page.
-// The page box has a transform, so position: fixed inside it (the Glance overlay uses fixed layers)
+// The page box has a transform, so position: fixed inside it (the Wink Wink, Nudge Nudge overlay uses fixed layers)
 // is pinned to the page, exactly like the real overlay is pinned to the browser viewport.
 
 export const TAB_H = 42;

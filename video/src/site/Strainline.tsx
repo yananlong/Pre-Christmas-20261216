@@ -8,7 +8,7 @@ import { Img, staticFile } from "remotion";
 // The font, photo and logo live in public/strainline/, which is gitignored: local only, never pushed.
 
 export const T = {
-  // Strainline's own brand colour: a cobalt blue, far from Glance's jade and pink, so the two never read as one.
+  // Strainline's own brand colour: a cobalt blue, far from the app's jade and pink, so the two never read as one.
   mint: "#2f3fe0",
   mintDark: "#1c27a6",
   ink: "#192325",

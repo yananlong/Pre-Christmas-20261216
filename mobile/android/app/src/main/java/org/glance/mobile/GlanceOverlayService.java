@@ -349,13 +349,13 @@ public final class GlanceOverlayService extends Service {
                 targetLabel = resolveAppLabel(targetPackage);
                 targetVerified = false;
                 paused = true;
-                statusMessage = "Switch to another app; Glance will ask before using it.";
+                statusMessage = "Switch to another app; Wink Wink, Nudge Nudge will ask before using it.";
             } else {
                 targetPackage = null;
                 targetLabel = null;
                 targetVerified = false;
                 paused = true;
-                statusMessage = "Foreground app not verified. Enable Glance's optional Accessibility service, then start a new overlay session.";
+                statusMessage = "Foreground app not verified. Enable Wink Wink, Nudge Nudge's optional Accessibility service, then start a new overlay session.";
             }
             renderAll();
             updateNotification();
@@ -377,8 +377,8 @@ public final class GlanceOverlayService extends Service {
 
     private void createNotificationChannel() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return;
-        NotificationChannel channel = new NotificationChannel(CHANNEL_ID, "Glance overlay session", NotificationManager.IMPORTANCE_LOW);
-        channel.setDescription("Shows while the user-started Glance overlay is active.");
+        NotificationChannel channel = new NotificationChannel(CHANNEL_ID, "Wink Wink, Nudge Nudge overlay session", NotificationManager.IMPORTANCE_LOW);
+        channel.setDescription("Shows while the user-started Wink Wink, Nudge Nudge overlay is active.");
         NotificationManager manager = getSystemService(NotificationManager.class);
         if (manager != null) manager.createNotificationChannel(channel);
     }
@@ -394,7 +394,7 @@ public final class GlanceOverlayService extends Service {
         String text = paused ? "Paused · use Stop to end the session" : "Overlay active for " + safeLabel(targetLabel);
         return new NotificationCompat.Builder(this, CHANNEL_ID)
                 .setSmallIcon(R.mipmap.ic_launcher)
-                .setContentTitle("Glance overlay session")
+                .setContentTitle("Wink Wink, Nudge Nudge overlay session")
                 .setContentText(text)
                 .setContentIntent(openPending)
                 .setCategory(NotificationCompat.CATEGORY_SERVICE)
@@ -561,7 +561,7 @@ public final class GlanceOverlayService extends Service {
         promptView.setPadding(dp(20), dp(18), dp(20), dp(18));
         promptView.setBackground(pillBackground(Color.rgb(250, 250, 247), Color.rgb(22, 122, 101)));
         TextView title = new TextView(this);
-        title.setText("Use Glance in " + name + "?");
+        title.setText("Use Wink Wink, Nudge Nudge in " + name + "?");
         title.setTextColor(Color.rgb(20, 20, 20));
         title.setTextSize(20);
         title.setGravity(Gravity.CENTER);
@@ -654,7 +654,7 @@ public final class GlanceOverlayService extends Service {
             data.put("label", tile.label);
             data.put("targetPackage", targetPackage);
             GlanceOverlayPlugin.emit("select", data);
-            statusMessage = "Choice sent to Glance; no action was sent to the target app.";
+            statusMessage = "Choice sent to Wink Wink, Nudge Nudge; no action was sent to the target app.";
             renderStatus();
         }
     }
@@ -689,7 +689,7 @@ public final class GlanceOverlayService extends Service {
                 targetLabel = resolveAppLabel(packageName);
                 targetVerified = false;
                 paused = true;
-                statusMessage = "Switch to another app; Glance will ask before using it.";
+                statusMessage = "Switch to another app; Wink Wink, Nudge Nudge will ask before using it.";
                 renderAll();
                 updateNotification();
             } else {
@@ -784,7 +784,7 @@ public final class GlanceOverlayService extends Service {
         lookingId = null;
         armedId = null;
         touchConfirmation.clear();
-        statusMessage = "Session remains paused. Stop Glance or return to Glance and start a new session.";
+        statusMessage = "Session remains paused. Stop Wink Wink, Nudge Nudge or return to Wink Wink, Nudge Nudge and start a new session.";
         renderAll();
         updateNotification();
         JSObject data = new JSObject();
@@ -809,7 +809,7 @@ public final class GlanceOverlayService extends Service {
         touchConfirmation.clear();
         pendingTargetPackage = null;
         pendingTargetLabel = null;
-        statusMessage = "Foreground app cannot be verified. Glance is paused and will not send actions.";
+        statusMessage = "Foreground app cannot be verified. Wink Wink, Nudge Nudge is paused and will not send actions.";
         renderAll();
         updateNotification();
         if (report) {

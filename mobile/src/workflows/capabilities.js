@@ -36,7 +36,7 @@ export function validateChoices(choices) {
     const id = choice?.id;
     if (typeof id !== 'string' || !CHOICE_ID.test(id)) throw new TypeError('A choice id is missing or has unsupported characters.');
     const lower = id.toLowerCase();
-    if (RESERVED_IDS.has(lower) || lower.startsWith('answer:') || lower.startsWith('task:')) throw new TypeError(`The choice id "${id}" is reserved by Glance.`);
+    if (RESERVED_IDS.has(lower) || lower.startsWith('answer:') || lower.startsWith('task:')) throw new TypeError(`The choice id "${id}" is reserved by Wink Wink, Nudge Nudge.`);
     if (seen.has(lower)) throw new TypeError('Choice ids must be unique.');
     seen.add(lower);
     const label = clean(choice?.label, MAX_CHOICE_LABEL);

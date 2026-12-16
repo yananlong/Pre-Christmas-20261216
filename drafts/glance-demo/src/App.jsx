@@ -6,7 +6,7 @@ import { Calibration, DistanceMeter, CAL_PREVIEW } from "./Calibration.jsx";
 
 /*
  * Demo shell: wires react-gaze-tracker (eyes), the mouse fallback, calibration, operator keys and
- * the debug panel into <GlanceUI>. To embed Glance in another app, you only need GlanceUI + an
+ * the debug panel into <GlanceUI>. To embed Wink Wink, Nudge Nudge in another app, you only need GlanceUI + an
  * input ref + an agent — see docs/INTEGRATION.md.
  */
 
@@ -121,7 +121,7 @@ export default function App() {
           } />
       ) : (
         <div className="start">
-          <div className="start-brand"><span className="eye" />glance</div>
+          <div className="start-brand"><span className="eye" />Wink Wink, Nudge Nudge</div>
           <div className="start-actions">
             <button className="target go" disabled={loading}
               onClick={() => { if (gaze.status === "ready" || gaze.status === "tracking") setCal(true); else { setWantCal(true); gaze.start(); } }}>

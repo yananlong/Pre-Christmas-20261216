@@ -227,7 +227,7 @@ export const GlanceUI = forwardRef(function GlanceUI({ grid = 2, input, agent, o
     <div className="glance">
       <header className="head">
         <div className="head-left">
-          <div className="brand"><span className="eye" />glance</div>
+          <div className="brand"><span className="eye" />Wink Wink, Nudge Nudge</div>
           {crumbs.filter(Boolean).length > 0 && <nav className="crumbs" aria-label="Where you are">{crumbs.filter(Boolean).map((c, i) => <span key={`${i}-${c}`}>{c}</span>)}</nav>}
         </div>
         {headerRight}

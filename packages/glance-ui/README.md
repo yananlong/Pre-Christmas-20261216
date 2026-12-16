@@ -1,6 +1,6 @@
-# glance-ui: the Glance design system
+# glance-ui: the Wink Wink, Nudge Nudge design system
 
-This is one package for every Glance surface: the full-screen Ask/Tell app, the 3 × 3 answer board that floats
+This is one package for every Wink Wink, Nudge Nudge surface: the full-screen Ask/Tell app, the 3 × 3 answer board that floats
 over a website, and the Chrome extension. **Build new features by composing these pieces and passing data. Don't
 write new CSS.** If something doesn't fit, change the system here first, so every surface gets the change.
 
@@ -8,7 +8,7 @@ write new CSS.** If something doesn't fit, change the system here first, so ever
 import { Overlay, GlanceUI, Grid, Cell, Panel, Back, Option, Primary, createDoubleBlink, setSelectSound } from "glance-ui";
 import "glance-ui/glance.css";    // tokens, components, motion: always
 import "glance-ui/overlay.css";   // the overlay surface
-import "glance-ui/shell.css";     // full-screen apps only (turns the page itself into Glance paper)
+import "glance-ui/shell.css";     // full-screen apps only (turns the page itself into Wink Wink, Nudge Nudge paper)
 ```
 
 Inside a Chrome extension, load the CSS into the Shadow DOM root. The tokens are declared on `:root, :host`.
@@ -25,7 +25,7 @@ Every surface uses the same three gestures. A screen never reads raw gaze.
 | Dwell (hold your gaze) | Also **choose**, but **only where dwell is on** | The same bar | Rest the pointer |
 
 - **Dwell is off over websites** (`<Overlay>`), because you are reading the page behind it. It is on in
-  full-screen Glance (`<GlanceUI>`).
+  full-screen Wink Wink, Nudge Nudge (`<GlanceUI>`).
 - Blinks act on whatever you were looking at in the last 1.5 s, because gaze drifts as the eyelids close.
 - **Safety rules:**
   - Glances away under 250 ms don't reset a dwell.

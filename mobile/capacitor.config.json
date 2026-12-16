@@ -1,6 +1,6 @@
 {
   "appId": "org.glance.mobile",
-  "appName": "Glance",
+  "appName": "Wink Wink, Nudge Nudge",
   "webDir": "dist",
   "ios": { "contentInset": "always" },
   "server": { "hostname": "localhost" }

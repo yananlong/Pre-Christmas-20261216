@@ -1,4 +1,4 @@
-// Voices the Glance voice guide can speak with. Shared by the web demo
+// Voices the Wink Wink, Nudge Nudge voice guide can speak with. Shared by the web demo
 // (server.mjs) and the Android app (mobile/src/voice-guide.js).
 //
 // Every entry is a stock voice from the Fish Audio voice library: "Fish
@@ -9,7 +9,7 @@
 // published agent serves every voice.
 
 export const FIRST_MESSAGE_FR =
-  "Bonjour, et bienvenue dans Glance. Je peux vous expliquer ce que c'est et comment l'installer. On commence par la présentation ?";
+  "Bonjour, et bienvenue dans Wink Wink, Nudge Nudge. Je peux vous expliquer ce que c'est et comment l'installer. On commence par la présentation ?";
 
 export const VOICES = [
   { id: "presenter", name: "Energetic presenter", note: "Upbeat and clear", language: "en", voiceId: "802e3bc2b27e49c2995d23ef70e6ac89" },

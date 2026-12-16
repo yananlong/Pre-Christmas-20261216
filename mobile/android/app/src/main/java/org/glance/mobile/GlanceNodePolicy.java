@@ -172,7 +172,7 @@ public final class GlanceNodePolicy {
             if (id == null || !CHOICE_ID.matcher(id).matches()) return fail("A choice id is missing or has unsupported characters.");
             String lower = id.toLowerCase(Locale.ROOT);
             if (RESERVED_IDS.contains(lower) || lower.startsWith("answer:") || lower.startsWith("task:")) {
-                return fail("The choice id \"" + id + "\" is reserved by Glance.");
+                return fail("The choice id \"" + id + "\" is reserved by Wink Wink, Nudge Nudge.");
             }
             if (!seen.add(lower)) return fail("Choice ids must be unique.");
             String label = clean(labels.get(i), MAX_CHOICE_LABEL);

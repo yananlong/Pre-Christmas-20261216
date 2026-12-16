@@ -189,7 +189,7 @@ export function createInstagramWorkflow({ adapter, selectors = {}, headMotion = 
     }
     if (!r.ok) return { status: r.status, reason: r.reason || 'Android did not accept Back.' };
     resetNav();
-    return { status: 'done', message: 'Back was sent. Glance re-reads the screen before the next action.' };
+    return { status: 'done', message: 'Back was sent. Wink Wink, Nudge Nudge re-reads the screen before the next action.' };
   }
 
   async function verifiedLikeState(targetId) {
@@ -219,26 +219,26 @@ export function createInstagramWorkflow({ adapter, selectors = {}, headMotion = 
         const node = snapshot.nodes.find((n) => idOf(n) === chosen.targetId);
         const st = likeState(node);
         if (st === 'liked') return { status: 'noop', message: 'Already liked; left unchanged.' };
-        if (st !== 'unliked') return blocked('Glance cannot tell whether this post is already liked, so it did nothing.');
+        if (st !== 'unliked') return blocked('Wink Wink, Nudge Nudge cannot tell whether this post is already liked, so it did nothing.');
         const r = await act(chosen.targetId);
         if (!r.ok) return { status: r.status, reason: r.reason || 'Android did not accept the like.' };
         const after = await verifiedLikeState(chosen.targetId);
         return after === 'liked'
           ? { status: 'done', message: 'Post liked.' }
-          : { status: 'unverified', message: 'Like was sent but Glance could not confirm it. Check Instagram; it will not retry automatically.' };
+          : { status: 'unverified', message: 'Like was sent but Wink Wink, Nudge Nudge could not confirm it. Check Instagram; it will not retry automatically.' };
       }
       case 'like-comment': {
         const node = snapshot.nodes.find((n) => idOf(n) === chosen.targetId);
         const st = likeState(node);
         if (st === 'liked') return { status: 'noop', message: 'Comment already liked; left unchanged.' };
-        if (st !== 'unliked') return blocked('Glance cannot tell whether this comment is already liked, so it did nothing.');
+        if (st !== 'unliked') return blocked('Wink Wink, Nudge Nudge cannot tell whether this comment is already liked, so it did nothing.');
         const r = await act(chosen.targetId);
         if (!r.ok) return { status: r.status, reason: r.reason || 'Android did not accept the like.' };
         const after = await snap();
         const n2 = !inactiveReason(after) && after.nodes.find((n) => idOf(n) === chosen.targetId);
         return n2 && likeState(n2) === 'liked'
           ? { status: 'done', message: 'Comment liked.' }
-          : { status: 'unverified', message: 'Like was sent but Glance could not confirm it. It will not retry automatically.' };
+          : { status: 'unverified', message: 'Like was sent but Wink Wink, Nudge Nudge could not confirm it. It will not retry automatically.' };
       }
       case 'open-comments': {
         const r = await act(chosen.targetId);
@@ -267,7 +267,7 @@ export function createInstagramWorkflow({ adapter, selectors = {}, headMotion = 
     const after = await snap();
     if (inactiveReason(after) || detectScreen(after, sel) !== expectedScreen) {
       resetNav();
-      return { status: 'unverified', message: 'The action was sent but Glance could not confirm the new screen.' };
+      return { status: 'unverified', message: 'The action was sent but Wink Wink, Nudge Nudge could not confirm the new screen.' };
     }
     state.mode = mode; state.pending = null; state.page = 0;
     return { status: 'done', mode, message };
@@ -283,16 +283,16 @@ export function createInstagramWorkflow({ adapter, selectors = {}, headMotion = 
       sendId = idOf(rec.rowSend);
     } else {
       const global = snapshot.nodes.find((n) => matches(n, sel.globalSend) && isVisible(n, viewportOf(snapshot)));
-      if (!global) return blocked('Glance cannot find the Send button, so nothing was sent.');
+      if (!global) return blocked('Wink Wink, Nudge Nudge cannot find the Send button, so nothing was sent.');
       const sel1 = await act(idOf(rec.row));
       if (!sel1.ok) return { status: sel1.status, reason: sel1.reason || 'Could not select the recipient; nothing was sent.' };
       const mid = await snap();
       const row2 = !inactiveReason(mid) && mid.nodes.find((n) => idOf(n) === idOf(rec.row));
       if (!row2 || !(row2.checked === true || row2.selected === true)) {
-        return blocked('Glance could not confirm the recipient was selected, so nothing was sent.');
+        return blocked('Wink Wink, Nudge Nudge could not confirm the recipient was selected, so nothing was sent.');
       }
       const g2 = mid.nodes.find((n) => matches(n, sel.globalSend));
-      if (!g2) return blocked('Glance cannot find the Send button, so nothing was sent.');
+      if (!g2) return blocked('Wink Wink, Nudge Nudge cannot find the Send button, so nothing was sent.');
       sendId = idOf(g2);
     }
     const r = await act(sendId);
