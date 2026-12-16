@@ -44,7 +44,9 @@ export async function createVoiceSession(settings, post) {
   const response = await post({ ...sessionRequest(settings), connectTimeout: 15000, readTimeout: 30000 });
   const body = typeof response.data === 'string' ? JSON.parse(response.data || '{}') : response.data;
   if (response.status < 200 || response.status >= 300) {
-    const reason = response.status === 409 ? 'the agent has no published version' : `HTTP ${response.status}`;
+    const reason = response.status === 409 ? 'the agent has no published version'
+      : response.status === 429 ? 'too many calls at once, try again in a few seconds'
+      : `HTTP ${response.status}`;
     throw new Error(`Fish Audio refused the call: ${reason}.`);
   }
   if (!body?.token) throw new Error('Fish Audio returned no session token.');
