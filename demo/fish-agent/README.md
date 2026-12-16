@@ -10,3 +10,18 @@ node demo/fish-agent/server.mjs        # open http://localhost:3000
 ```
 
 Edit the script in [prompt.mjs](prompt.mjs) and re-run setup to publish changes. `FISH_VOICE_ID` overrides the voice.
+
+## Voices
+
+The page lets you pick the voice the guide speaks with. The list lives in [voices.mjs](voices.mjs) and is shared with the Android app (Task & settings → Voice guide). Each call applies the choice as a per-session `overrides.voice_id`, so one published agent serves every voice. All of them are stock Fish Audio voices: do not add voices that clone a real person.
+
+| Choice | Fish voice | Language |
+|---|---|---|
+| Energetic presenter (default) | Energetic Male | English |
+| Calm narrator | Adrian (Fish Official) | English |
+| Curious explainer | Ethan (Fish Official) | English |
+| Confident narrator | Laura (Fish Official) | English |
+| Friendly speaker | Sarah (Fish Official) | English |
+| Voix claire | Lucas (Fish Official) | French |
+
+On Android, enter a Fish API key (kept only until the app closes) and the agent ID that `setup-agent.mjs` printed, then tap *Show voice guide*.

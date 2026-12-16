@@ -36,3 +36,5 @@ footer { display: flex; justify-content: space-between; font-size: .85rem; }
 .sheet { position: fixed; z-index: 30; inset: 0; overflow-y: auto; background: #f7f7f4; padding: max(20px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right)) max(20px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left)); }
 .sheet h1 { font-size: 1.5rem; }.sheet p { max-width: 650px; line-height: 1.45; }.sheet label { display: block; margin: 1rem 0; font-weight: 600; }.sheet label input, .sheet label textarea, .sheet label select { margin-top: .35rem; font-weight: 400; }.primary { width: 100%; background: #167a65; color: #fff; font-weight: 700; border: 0; padding: 1rem; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; }
+.voices { border: 1px solid #c8c8c4; border-radius: 8px; padding: .5rem 1rem; margin: 1rem 0; }.voices legend { font-weight: 600; padding: 0 .25rem; }
+.sheet label.voice-choice { display: flex; gap: .6rem; align-items: baseline; margin: .4rem 0; }.sheet label.voice-choice input { width: auto; margin: 0; }.voice-choice small { color: #5c5c58; font-weight: 400; }
