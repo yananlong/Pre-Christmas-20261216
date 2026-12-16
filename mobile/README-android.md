@@ -78,15 +78,18 @@ checkout. It verifies the downloaded file's SHA-256 before using it.
    use Wink Wink, Nudge Nudge in the newly identified app. Choose **Keep paused** and confirm
    no actions are sent. Start a fresh overlay session and choose **Use in this
    app**. The prompt also supports eye holds: look left for Use and right for
-   Keep paused. In browsing mode the overlay splits the screen into four
-   quadrants over any approved app: Scroll up (top-left), Back (top-right),
-   Scroll down (bottom-left) and Controls (bottom-right). Quadrant outlines are
-   see-through and do not block touches; only the label tiles take taps. Gaze at
-   top/bottom centre for 500 ms also scrolls; return to the middle before
-   repeating. Open the Controls tile to show four choices: Back, Head motion,
-   Pause and Close controls. Instagram and Deliveroo replace the browsing
-   quadrants with their own (up to four) workflow choices in the same fixed
-   quadrants.
+   Keep paused. In browsing mode the overlay draws a cross over any
+   approved app: Scroll up at top-centre, Scroll down at bottom-centre, Back at
+   the left edge and Controls at the right edge, with the centre of the screen
+   left clear. Only the label tiles take taps. Gaze at the top/bottom edge for
+   500 ms also scrolls; return to the middle before repeating. Open the
+   Controls tile to show four choices: Back, Head motion, Pause and Close
+   controls. Instagram and Deliveroo replace the browsing cross with their own
+   (up to four) workflow choices in a fixed 2x2 quadrant grid, as does the
+   Controls menu. Bringing this app itself to the front never shows an
+   app-switch prompt; the session stays paused until you switch to another
+   app. Keyboard windows (enabled input methods) are not treated as an app
+   switch, so typing in an approved app does not trigger a prompt.
    Confirm scrolling is disabled while those choices are visible. Select a
    control by holding either eye closed for the configured time (700 ms by
    default) and releasing, twice over the same tile within eight seconds.

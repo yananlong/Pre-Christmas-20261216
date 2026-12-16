@@ -10,12 +10,16 @@ import android.view.Display;
 import android.view.WindowManager;
 import android.view.accessibility.AccessibilityEvent;
 import android.view.accessibility.AccessibilityNodeInfo;
+import android.view.inputmethod.InputMethodInfo;
+import android.view.inputmethod.InputMethodManager;
 
 import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 /**
  * Optional, user-enabled bridge for verifying the foreground package, sending the gestures the
@@ -31,6 +35,8 @@ public final class GlanceAccessibilityService extends AccessibilityService {
     private static final Object SNAPSHOT_LOCK = new Object();
     private static long snapshotGeneration;
     private static Held held;
+    private Set<String> imePackages;
+    private long imePackagesAtMs;
 
     /** Nodes exposed by the latest snapshot, with the live references needed to act on them. */
     private static final class Held {
@@ -72,9 +78,35 @@ public final class GlanceAccessibilityService extends AccessibilityService {
         // visible. They are not evidence that Glance's activity is foreground.
         if (getPackageName().contentEquals(packageName) && !MainActivity.foreground) return;
         String next = packageName.toString();
+        // A keyboard window opens over the real foreground app while typing. It is not an app
+        // switch, so leave the foreground package (and any approval) untouched.
+        if (ForegroundEventFilter.isKeyboardEvent(next, enabledKeyboardPackages())) return;
         if (!next.equals(foregroundPackage)) clearNodeSnapshot();
         foregroundPackage = next;
         GlanceOverlayService.onForegroundPackageChanged(foregroundPackage);
+    }
+
+    /** Packages of enabled input methods, recomputed at most every 30 s; never null. */
+    private Set<String> enabledKeyboardPackages() {
+        long now = SystemClock.elapsedRealtime();
+        Set<String> cached = imePackages;
+        if (!ForegroundEventFilter.imeCacheStale(cached, imePackagesAtMs, now)) return cached;
+        Set<String> next = new HashSet<>();
+        try {
+            InputMethodManager manager = (InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
+            List<InputMethodInfo> methods = manager == null ? null : manager.getEnabledInputMethodList();
+            if (methods != null) {
+                for (InputMethodInfo method : methods) {
+                    if (method != null && method.getPackageName() != null) next.add(method.getPackageName());
+                }
+            }
+        } catch (RuntimeException ignored) {
+            // Keep the previous set if there is one; otherwise treat no package as a keyboard.
+            if (cached != null) next = cached;
+        }
+        imePackages = next;
+        imePackagesAtMs = now;
+        return next;
     }
 
     @Override public void onInterrupt() {

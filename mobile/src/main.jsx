@@ -11,6 +11,7 @@ import { missingProviderMessage, providerReady, resolveProvider } from './provid
 import { Onboarding } from './Onboarding.jsx';
 import { TEMP_KEYS, tempModal } from '../../temp-keys.mjs';
 import { VoiceGuideSettings, VoiceGuideWidget, initialGuide } from './VoiceGuide.jsx';
+import { crossArea, gridLayout } from './grid-layout.js';
 import { choiceAt, createWorkflowSession, hasWorkflow } from './workflows/shell.js';
 import './style.css';
 
@@ -167,9 +168,8 @@ function App() {
         scrollGate.current.reset();
         id = overlayFocus.current.mode === 'choices' ? overlayFocusAt(fx, fy, false) : null;
       }
-    } else if (overlayFocus.current.active) {
-      id = null;
     } else {
+      // No overlay, or an overlay with no external app approved or pending: the app screen's own buttons.
       const buttons = Array.from(document.querySelectorAll('[data-gaze-action]'));
       const x = fx * innerWidth, y = fy * innerHeight;
       const hit = buttons.find((button) => {
@@ -200,7 +200,7 @@ function App() {
   } });
   gazeActive.current = !settings && !cal && (setupStep
     ? setupStep === 'practice' && !document.hidden && gaze.calibrated
-    : android && overlayActive ? !!(overlayTarget?.packageName || overlayPending) && gaze.calibrated : !document.hidden);
+    : android && overlayActive && (overlayTarget?.packageName || overlayPending) ? gaze.calibrated : !document.hidden);
   const cameraRunning = gaze.status === 'ready' || gaze.status === 'tracking';
   overlayLifecycle.current = { active: overlayActive, calibrated: gaze.calibrated };
   useEffect(() => {
@@ -337,13 +337,16 @@ function App() {
       void stopWorkflow();
       overlayFocus.current = { active: true, packageName: null, pendingPackage: toPackage || null, mode: 'paused' };
       scrollGate.current.reset(); setOverlayMode('paused');
-      gazeActive.current = false;
+      // Only an external app waiting for consent pauses gaze; back in the app it is recomputed per render.
+      if (toPackage) gazeActive.current = false;
       controller.current?.abort(); coreRef.current?.cancel();
       pendingRef.current?.resolve(null); pendingRef.current = null; setPending(null); setRunning(false); runningRef.current = false;
       picks.current = []; armedRef.current = null; setArmed(null); lookingRef.current = null; setLooking(null);
       setOverlayActive(true);
       setOverlayTarget(null); setOverlayPending(toPackage || null);
-      setOverlayStatus(`Switched to ${appName || 'another app'}; controls are paused until you approve that app in the overlay.`);
+      setOverlayStatus(toPackage
+        ? `Switched to ${appName || 'another app'}; controls are paused until you approve that app in the overlay.`
+        : 'Back in Wink Wink, Nudge Nudge. Open another app and it will ask before using it.');
     });
     void listen('targetApproved', ({ appName, packageName }) => {
       void stopWorkflow().then(() => { if (packageName && hasWorkflow(packageName)) return startWorkflow(packageName); });
@@ -454,7 +457,7 @@ function App() {
     } catch (e) { setStatus(e.name === 'AbortError' ? 'Stopped.' : e.message); }
     finally { core?.cancel(); if (coreRef.current === core) coreRef.current = null; pendingRef.current = null; setPending(null); runningRef.current = false; setRunning(false); controller.current = null; }
   };
-  const direct = async (name) => {
+  const direct = async (name, inApp = false) => {
     if (name === 'practice' && setupRef.current === 'practice') { setSetupStep('done'); return; }
     if (name === 'head') {
       const enabled = !headState.current.enabled;
@@ -465,7 +468,7 @@ function App() {
       return;
     }
     const pendingPackage = overlayFocus.current.pendingPackage;
-    if (overlayFocus.current.active && pendingPackage) {
+    if (!inApp && overlayFocus.current.active && pendingPackage) {
       try {
         if (name === 'stop') await AndroidOverlay.hide();
         else if (name === 'approve' || name === 'decline') await AndroidOverlay.selectPrompt({ id: name, expectedPackage: pendingPackage });
@@ -478,14 +481,14 @@ function App() {
     if (name.startsWith('task:')) { await startTask(name.slice(5)); return; }
     const targetPackage = overlayFocus.current.packageName;
     const wf = workflow.current;
-    if (overlayFocus.current.active && targetPackage && wf.session && wf.choices.includes(name)) {
+    if (!inApp && overlayFocus.current.active && targetPackage && wf.session && wf.choices.includes(name)) {
       try {
         const result = await wf.session.select(name);
         if (result?.status && result.status !== 'ok') setOverlayStatus(result.reason || `The choice was not sent (${result.status}).`);
       } catch (error) { setOverlayStatus(`The choice was rejected: ${error.message}`); }
       return;
     }
-    if (overlayFocus.current.active && targetPackage) {
+    if (!inApp && overlayFocus.current.active && targetPackage) {
       if (['up', 'down', 'controls', 'back', 'pause', 'close'].includes(name)) {
         try { await AndroidOverlay.select({ id: name, expectedPackage: targetPackage }); }
         catch (error) { setOverlayStatus(`The native action was rejected: ${error.message}`); }
@@ -501,11 +504,17 @@ function App() {
   };
   actionRef.current = direct;
   const tapControl = async (id) => {
-    if (!overlayFocus.current.active || id === 'head') return direct(id);
-    const expectedPackage = overlayFocus.current.packageName;
-    if (!expectedPackage) return;
-    try { await AndroidOverlay.tap({ id, expectedPackage }); }
-    catch (error) { setOverlayStatus(`The native control was rejected: ${error.message}`); }
+    const focus = overlayFocus.current;
+    if (!focus.active || id === 'head') return direct(id);
+    // Only an approved external app sends taps to the native layer.
+    if (focus.packageName) {
+      try { await AndroidOverlay.tap({ id, expectedPackage: focus.packageName }); }
+      catch (error) { setOverlayStatus(`The native control was rejected: ${error.message}`); }
+      return;
+    }
+    // A consent prompt is answered only by approve/decline; nothing else acts meanwhile.
+    if (focus.pendingPackage) return direct(id);
+    return direct(id, true); // no external app: the app screen behaves as with no overlay
   };
   let actions = [];
   if (overlayTarget) actions = overlayMode === 'browsing' ? [{ id: 'up', label: 'Scroll up' }, { id: 'back', label: 'Back' }, { id: 'down', label: 'Scroll down' }, { id: 'controls', label: 'Controls' }] :
@@ -514,6 +523,7 @@ function App() {
   else if (running) actions = [{ id: 'stop', label: 'Stop' }];
   else if (taskMenu) actions = [{ id: 'task:Summarize what is visible on this page.', label: 'Summarize page' }, { id: 'task:Find and open the search on this site.', label: 'Find search' }, { id: 'task:Describe the main action available on this page.', label: 'Main action' }, { id: 'menu-back', label: 'Back' }];
   else actions = [{ id: 'up', label: 'Scroll up' }, { id: 'down', label: 'Scroll down' }, { id: 'back', label: 'Go back' }, { id: 'ask', label: 'Ask Wink Wink, Nudge Nudge' }];
+  const cross = gridLayout(actions.map((a) => a.id)) === 'cross';
   useEffect(() => {
     if (!android || !overlayActive) return;
     void AndroidOverlay.update({
@@ -574,7 +584,7 @@ function App() {
     <div className="address"><input aria-label="Web address" value={address} onChange={(e) => setAddress(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && visit()} /><button onClick={visit}>Go</button></div>
     <div className="browser" ref={slot} aria-label="In-app browser">{!native && <p>Mobile browser preview</p>}</div>
     <div className="message" role="status"><strong>{pending ? pending.question : status}</strong><span>{gaze.calibrated ? `Look at a tile; hold either eye for ${blinkMs} ms and release, twice to choose.` : 'Start eye tracking or tap a tile.'}</span></div>
-    <div className="grid">{actions.map(({ id, label }) => <button key={id} data-gaze-action={id} className={'tile' + (looking === id ? ' looking' : '') + (armed === id ? ' armed' : '')} onClick={() => tapControl(id)}>{label}{armed === id && <small>Blink again to confirm</small>}</button>)}</div>
+    <div className={'grid' + (cross ? ' cross' : '')}>{actions.map(({ id, label }) => <button key={id} data-gaze-action={id} style={cross ? { gridArea: crossArea(id) } : undefined} className={'tile' + (looking === id ? ' looking' : '') + (armed === id ? ' armed' : '')} onClick={() => tapControl(id)}>{label}{armed === id && <small>Blink again to confirm</small>}</button>)}</div>
     {guide.on && <VoiceGuideWidget guide={guide} onError={setStatus} />}
     <footer><button className="plain" onClick={openEyeSetup}>{gaze.calibrated ? 'Recalibrate eyes' : 'Set up eye tracking'}</button>{gaze.status !== 'idle' && <button className="plain" onClick={() => { gaze.stop(); setCal(false); }}>Stop camera</button>}</footer>
     {settings && <div className="sheet" role="dialog" aria-modal="true" aria-label="Task and settings"><div className="sheet-head"><h1>Ask Wink Wink, Nudge Nudge</h1><button className="plain" onClick={() => setSettings(false)}>Close</button></div>
@@ -601,7 +611,7 @@ function App() {
       <p>Choose with either eye: hold and release once to arm, then repeat on the same control within 8 seconds to confirm.</p>
       {android && <section aria-label="Cross-app overlay setup">
         <h2>Cross-app overlay</h2>
-        <p>Android can display Wink Wink, Nudge Nudge controls over other apps. Overlay permission is required. Optional Accessibility integration is needed for app detection and cross-app gestures. Wink Wink, Nudge Nudge pauses and asks when a window event reports an app change; Android can delay or miss those events. Browsing uses a gaze hold at the top or bottom centre to scroll. Open Controls for Back, Head motion, Pause or Close; scrolling is suspended while choices are open. Stop here or from the Android notification. Cross-app content is not captured.</p>
+        <p>Android can display Wink Wink, Nudge Nudge controls over other apps. Overlay permission is required. Optional Accessibility integration is needed for app detection and cross-app gestures. Wink Wink, Nudge Nudge pauses and asks when a window event reports an app change; Android can delay or miss those events. Browsing is a cross: Scroll up at the top, Scroll down at the bottom (look there to scroll), Back on the left and Controls on the right. Open Controls for Back, Head motion, Pause or Close; scrolling is suspended while choices are open. Stop here or from the Android notification. Cross-app content is not captured.</p>
         <p>Overlay permission: {overlayPermissions ? (overlayPermissions.overlayGranted ? 'allowed' : 'not allowed') : 'checking'} · Accessibility integration: {overlayPermissions ? (overlayPermissions.accessibilityEnabled ? 'enabled' : 'not enabled') : 'checking'}</p>
         <div className="address">
           <button onClick={setupOverlay}>Set up Android permissions</button>

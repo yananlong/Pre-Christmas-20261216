@@ -54,8 +54,11 @@ public final class GlanceOverlayService extends Service {
 
     private final Handler main = new Handler(Looper.getMainLooper());
     private static final int QUADRANTS = 4;
+    private static final String PRODUCT_NAME = "Wink Wink, Nudge Nudge";
+    private static final String WAITING_STATUS =
+            "Switch to another app; " + PRODUCT_NAME + " will ask before using it.";
     private static final String BROWSING_STATUS =
-            "Four quadrants: Scroll up, Back, Scroll down, Controls. Top or bottom centre also scrolls.";
+            "Scroll up top, Back left, Controls right, Scroll down bottom. Look at the top or bottom edge to scroll.";
     private final List<TileWindow> tileWindows = new ArrayList<>();
     private final List<View> quadrantFrames = new ArrayList<>();
     private WindowManager windowManager;
@@ -349,7 +352,7 @@ public final class GlanceOverlayService extends Service {
                 targetLabel = resolveAppLabel(targetPackage);
                 targetVerified = false;
                 paused = true;
-                statusMessage = "Switch to another app; Wink Wink, Nudge Nudge will ask before using it.";
+                statusMessage = WAITING_STATUS;
             } else {
                 targetPackage = null;
                 targetLabel = null;
@@ -427,42 +430,59 @@ public final class GlanceOverlayService extends Service {
         if (!active || !targetVerified || paused || gestureInProgress || windowManager == null) return;
         int count = Math.min(tiles.size(), QUADRANTS);
         if (count == 0) return;
-        // A fixed 2×2 grid: tile i always owns quadrant i, matching the gaze mapping in JS.
+        List<String> ids = new ArrayList<>();
+        for (int i = 0; i < count; i++) ids.add(tiles.get(i).id);
+        // Browsing controls form a cross with a clear centre. Anything else (workflow choices, the
+        // Controls submenu) keeps a fixed 2x2 grid: tile i owns quadrant i, matching the JS gaze mapping.
+        boolean cross = CrossLayout.isCross(ids);
         int columns = 2, rows = 2;
         Point screen = screenSize();
         int gap = dp(8);
         int cellWidth = Math.min(dp(168), Math.max(dp(56), screen.x / columns - gap * 2));
         int cellHeight = Math.min(dp(72), Math.max(dp(56), screen.y / rows - gap * 2));
+        float density = getResources().getDisplayMetrics().density;
         boolean canTouch = !gestureInProgress && targetVerified && !paused && GlanceAccessibilityService.isConnected() &&
                 targetPackage != null && targetPackage.equals(GlanceAccessibilityService.getForegroundPackage());
         for (int i = 0; i < count; i++) {
             final Tile tile = tiles.get(i);
-            int row = i / columns, column = i % columns;
-            if (!addQuadrantFrame(tile.id, column * screen.x / columns, row * screen.y / rows,
-                    screen.x / columns, screen.y / rows, gap)) {
-                setStatus("Android did not allow the overlay window.");
-                break;
+            int tileWidth = cellWidth, tileHeight = cellHeight, tileX, tileY;
+            if (cross) {
+                CrossLayout.Box box = CrossLayout.place(tile.id, screen.x, screen.y, density);
+                if (box == null) continue;
+                tileWidth = box.width;
+                tileHeight = box.height;
+                tileX = box.x;
+                tileY = box.y;
+            } else {
+                int row = i / columns, column = i % columns;
+                if (!addQuadrantFrame(tile.id, column * screen.x / columns, row * screen.y / rows,
+                        screen.x / columns, screen.y / rows, gap)) {
+                    setStatus("Android did not allow the overlay window.");
+                    break;
+                }
+                tileX = column * screen.x / columns + (screen.x / columns - cellWidth) / 2;
+                tileY = row * screen.y / rows + (screen.y / rows - cellHeight) / 2;
             }
             TextView cell = new TextView(this);
             cell.setGravity(Gravity.CENTER);
             cell.setTextColor(Color.WHITE);
-            cell.setTextSize(columns == 2 ? 20 : 16);
-            cell.setPadding(dp(12), dp(12), dp(12), dp(12));
+            cell.setTextSize(cross ? 16 : 20);
+            cell.setPadding(dp(cross ? 6 : 12), dp(cross ? 4 : 12), dp(cross ? 6 : 12), dp(cross ? 4 : 12));
             cell.setText("head".equals(tile.id) ? headLabel() : tile.label);
             cell.setBackground(cellBackground(tile.id));
             cell.setClickable(canTouch);
             cell.setFocusable(false);
             cell.setOnClickListener(v -> onTileTap(tile));
             WindowManager.LayoutParams params = new WindowManager.LayoutParams(
-                    cellWidth, cellHeight, overlayWindowType(),
+                    tileWidth, tileHeight, overlayWindowType(),
                     WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE |
                             WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL |
                             WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN |
                             (canTouch ? 0 : WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE),
                     android.graphics.PixelFormat.TRANSLUCENT);
             params.gravity = Gravity.TOP | Gravity.LEFT;
-            params.x = column * screen.x / columns + (screen.x / columns - cellWidth) / 2;
-            params.y = row * screen.y / rows + (screen.y / rows - cellHeight) / 2;
+            params.x = tileX;
+            params.y = tileY;
             try {
                 windowManager.addView(cell, params);
                 tileWindows.add(new TileWindow(tile, cell, params));
@@ -548,8 +568,25 @@ public final class GlanceOverlayService extends Service {
         // for Android 12+ to allow touches through to the underlying app.
         params.gravity = Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL;
         params.y = dp(8);
+        int crossStatusY = crossStatusTop();
+        if (crossStatusY >= 0) {
+            // The Scroll down tile owns the bottom edge in the cross layout; show status under Scroll up.
+            params.gravity = Gravity.TOP | Gravity.CENTER_HORIZONTAL;
+            params.y = crossStatusY;
+        }
         params.alpha = 0.7f;
         try { windowManager.addView(statusView, params); } catch (RuntimeException ignored) { statusView = null; }
+    }
+
+    /** Top offset for the status pill when the cross layout is on screen, otherwise -1. */
+    private int crossStatusTop() {
+        if (!active || !targetVerified || paused) return -1;
+        List<String> ids = new ArrayList<>();
+        for (int i = 0; i < Math.min(tiles.size(), QUADRANTS); i++) ids.add(tiles.get(i).id);
+        if (!CrossLayout.isCross(ids)) return -1;
+        Point screen = screenSize();
+        CrossLayout.Box up = CrossLayout.place("up", screen.x, screen.y, getResources().getDisplayMetrics().density);
+        return up == null ? -1 : up.y + up.height + dp(8);
     }
 
     private void renderPrompt() {
@@ -683,13 +720,17 @@ public final class GlanceOverlayService extends Service {
             if (declinedPackage.equals(packageName)) return;
             declinedPackage = null;
         }
+        if (packageName.equals(getPackageName())) {
+            onOwnAppForeground();
+            return;
+        }
         if (targetPackage == null) {
             if (launchPackage != null && launchPackage.equals(packageName)) {
                 targetPackage = packageName;
                 targetLabel = resolveAppLabel(packageName);
                 targetVerified = false;
                 paused = true;
-                statusMessage = "Switch to another app; Wink Wink, Nudge Nudge will ask before using it.";
+                statusMessage = WAITING_STATUS;
                 renderAll();
                 updateNotification();
             } else {
@@ -704,6 +745,42 @@ public final class GlanceOverlayService extends Service {
         }
         if (pendingTargetPackage != null && pendingTargetPackage.equals(packageName)) return;
         showTargetChange(targetPackage, packageName);
+    }
+
+    /**
+     * The app itself came to the front. There is nothing to approve here, so never show the
+     * app-switch prompt for it (it would block the app's own buttons). Drop any approval or
+     * pending prompt, stay paused, and wait for the user to switch to another app.
+     */
+    private void onOwnAppForeground() {
+        String own = getPackageName();
+        boolean hadSession = targetVerified || pendingTargetPackage != null;
+        if (!hadSession && paused && own.equals(targetPackage) && tiles.isEmpty() && !choosing &&
+                WAITING_STATUS.equals(statusMessage)) return;
+        GlanceAccessibilityService.clearNodeSnapshot();
+        paused = true;
+        targetVerified = false;
+        updatesAllowed = false;
+        targetPackage = own;
+        targetLabel = resolveAppLabel(own);
+        pendingTargetPackage = null;
+        pendingTargetLabel = null;
+        tiles.clear();
+        lookingId = null;
+        armedId = null;
+        touchConfirmation.clear();
+        choosing = false;
+        lastScrollAt = -1;
+        statusMessage = WAITING_STATUS;
+        renderAll();
+        updateNotification();
+        if (hadSession) {
+            JSObject data = new JSObject();
+            data.put("appName", PRODUCT_NAME);
+            data.put("paused", true);
+            data.put("staleActionsDiscarded", true);
+            GlanceOverlayPlugin.emit("targetChanged", data);
+        }
     }
 
     private void showTargetChange(String fromPackage, String toPackage) {
@@ -913,7 +990,7 @@ public final class GlanceOverlayService extends Service {
         return parsed;
     }
 
-    /** Four quadrant controls over any approved app: top-left, top-right, bottom-left, bottom-right. */
+    /** Four browsing controls over any approved app, drawn as a cross (see CrossLayout). */
     private static List<Tile> browsingControls() {
         List<Tile> controls = new ArrayList<>();
         controls.add(new Tile("up", "Scroll up"));

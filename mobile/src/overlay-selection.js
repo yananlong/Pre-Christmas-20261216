@@ -5,13 +5,22 @@ export function overlayFocusAt(x, y, prompt) {
   return controls[(y < 0.5 ? 0 : 2) + (x < 0.5 ? 0 : 1)];
 }
 
-/** Browsing quadrants over any approved app: top-left, top-right, bottom-left, bottom-right. */
+/**
+ * Browsing over an approved app is a cross: Scroll up at the top centre, Back on the left, Controls on the
+ * right and Scroll down at the bottom centre. The order below is the control set, not a screen order.
+ */
 export const BROWSE_CONTROLS = Object.freeze(['up', 'back', 'down', 'controls']);
 
-/** Browsing shows four quadrant controls; the top/bottom centre edges scroll and never select. */
+/**
+ * Cross mapping for browsing. The top/bottom centre scroll zones only scroll by dwell and never select; Back
+ * and Controls are the left and right thirds of the middle band; corners and the centre select nothing.
+ */
 export function browseFocusAt(x, y) {
   if (scrollZoneAt(x, y)) return null;
-  return BROWSE_CONTROLS[(y < 0.5 ? 0 : 2) + (x < 0.5 ? 0 : 1)];
+  if (y < 0.25 || y > 0.75) return null;
+  if (x < 0.3) return 'back';
+  if (x > 0.7) return 'controls';
+  return null;
 }
 
 export function scrollZoneAt(x, y) {

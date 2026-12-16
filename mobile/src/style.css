@@ -17,6 +17,8 @@ header { min-height: 32px; }
 .message span, label span { color: #555; font-size: .8rem; }
 .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; flex: 0 0 min(30vh, 260px); }
 .tile { position: relative; font-weight: 700; font-size: clamp(1rem, 3.5vw, 1.35rem); min-height: 50px; text-align: left; padding: 12px; background: #fff; }
+.grid.cross { grid-template-columns: 1fr 1fr 1fr; grid-template-rows: 1fr 1fr 1fr; grid-template-areas: ". n ." "w . e" ". s ."; flex: 0 0 min(34vh, 280px); }
+.grid.cross .tile { text-align: center; padding: 6px; display: flex; flex-direction: column; align-items: center; justify-content: center; }
 .tile.looking { background: #82d1bb; border-color: #16836b; }
 .tile.armed { background: #f7cae4; border-color: #c7669e; }
 .tile small { display: block; margin-top: .35em; font-size: .7rem; font-weight: 400; }

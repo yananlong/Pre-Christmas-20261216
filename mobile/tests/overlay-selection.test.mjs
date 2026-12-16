@@ -2,15 +2,30 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { browseFocusAt, confirmAction, GazeScroll, overlayFocusAt, preBlinkAction } from '../src/overlay-selection.js';
 
-test('four choice quadrants, four browsing quadrants and consent map to the visible controls', () => {
+test('choice quadrants and consent map to the visible controls', () => {
   assert.deepEqual([overlayFocusAt(.25, .25), overlayFocusAt(.75, .25), overlayFocusAt(.25, .75),
     overlayFocusAt(.75, .75)], ['back', 'head', 'pause', 'close']);
-  assert.deepEqual([browseFocusAt(.25, .25), browseFocusAt(.75, .25), browseFocusAt(.25, .75),
-    browseFocusAt(.75, .75)], ['up', 'back', 'down', 'controls'], 'browsing shows four quadrants over any app');
-  assert.equal(browseFocusAt(.5, .05), null, 'top centre scrolls, it never selects');
-  assert.equal(browseFocusAt(.5, .95), null, 'bottom centre scrolls, it never selects');
   assert.equal(overlayFocusAt(.2, .5, true), 'approve');
   assert.equal(overlayFocusAt(.8, .5, true), 'decline');
+});
+
+test('browsing is a cross: back left, controls right, scroll zones and corners select nothing', () => {
+  assert.equal(browseFocusAt(.1, .5), 'back');
+  assert.equal(browseFocusAt(.29, .3), 'back');
+  assert.equal(browseFocusAt(.9, .5), 'controls');
+  assert.equal(browseFocusAt(.71, .7), 'controls');
+  assert.equal(browseFocusAt(.25, .25), 'back', 'edge of the middle band still selects');
+  assert.equal(browseFocusAt(.75, .75), 'controls');
+  assert.equal(browseFocusAt(.5, .05), null, 'top centre scrolls, it never selects');
+  assert.equal(browseFocusAt(.5, .95), null, 'bottom centre scrolls, it never selects');
+  assert.equal(browseFocusAt(.5, .5), null, 'centre is empty');
+  assert.equal(browseFocusAt(.5, .2), null, 'between scroll zone and centre is empty');
+  assert.equal(browseFocusAt(.05, .05), null, 'top-left corner is empty');
+  assert.equal(browseFocusAt(.95, .05), null);
+  assert.equal(browseFocusAt(.05, .95), null);
+  assert.equal(browseFocusAt(.95, .95), null);
+  assert.equal(browseFocusAt(.1, .2), null, 'above the middle band');
+  assert.equal(browseFocusAt(.9, .8), null, 'below the middle band');
 });
 
 test('gaze scrolling requires a continuous dwell, cooldown and return to neutral', () => {
