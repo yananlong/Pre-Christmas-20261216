@@ -1,7 +1,7 @@
 // Suggests the 4 or 9 actions for the gaze grid. Holo looks at a screenshot plus a short text
 // summary of the page and proposes multi-step tasks the agent can carry out there. The curated
 // presets below are shown to the model as ideas, and used as-is when there is no key or the call fails.
-import { chat } from "./hcompany.js";
+import { chat, providerFor, hasProvider } from "./llm.js";
 import { SCHEMA, buildSuggestPrompt, parseSuggestions } from "./suggestPrompt.js";
 import { shrink } from "./cdp.js";
 import { toPage, withOverlayHidden } from "./page.js";
@@ -200,13 +200,13 @@ async function settled(tabId, signal, maxMs = 8000) {
 }
 
 /**
- * Returns { actions, source: "holo" | "presets", error? }.
+ * Returns { actions, source: "holo" | "modal" | "presets", error? }.
  * `tab` is a chrome.tabs.Tab; `n` is 4 or 9.
  */
 export async function suggestActions({ tab, n, settings, signal }) {
   const presets = presetsFor(tab.url, n);
   if (gameOf(tab.url)) return { actions: presets, source: "presets" }; // games: fixed controls, no Holo
-  if (!settings.hKey) return { actions: presets, source: "presets" };
+  if (!hasProvider(settings)) return { actions: presets, source: "presets" };
   try {
     const live = (await settled(tab.id, signal)) || tab;
     const info = (await toPage("describe", {}, tab.id)) || { title: live.title, url: live.url };
@@ -214,8 +214,8 @@ export async function suggestActions({ tab, n, settings, signal }) {
     const shot = await shrink(raw, 1280);
     const site = siteOf(live.url);
     const prompt = buildSuggestPrompt({ info, n: n + 3, ideas: site ? site.actions : [], profile: settings.profile });
-    const choice = await chat(settings.hKey, {
-      model: settings.suggestModel,
+    const provider = providerFor(settings, "suggestModel");
+    const choice = await chat(provider, {
       max_tokens: 6000,
       temperature: 0.2,
       chat_template_kwargs: { enable_thinking: false },
@@ -223,11 +223,11 @@ export async function suggestActions({ tab, n, settings, signal }) {
       messages: [{ role: "user", content: [{ type: "image_url", image_url: { url: shot.url } }, { type: "text", text: prompt }] }],
     }, { signal });
     const { actions: list, page } = parseSuggestions(choice.message?.content, n, info);
-    if (!list.length) throw new Error("Holo returned no usable actions");
+    if (!list.length) throw new Error(`${provider.name === "Modal" ? "Modal" : "Holo"} returned no usable actions`);
     // Pad with page-agnostic actions only: a site preset may not fit the page Holo just looked at.
     // Pad: first this site's own presets (they are real goals), then page-agnostic ones.
     for (const g of [...(site ? site.actions : []), ...GENERIC]) { if (list.length >= n) break; if (!list.some((a) => a.title === g.title)) list.push(g); }
-    return { actions: list, source: "holo", page };
+    return { actions: list, source: provider.name === "Modal" ? "modal" : "holo", page };
   } catch (e) {
     if (e.name === "AbortError") throw e;
     return { actions: presets, source: "presets", error: e.message };
