@@ -3,8 +3,7 @@
 Glance's Android app embeds its browser in a separate native `WebView`. The
 React app shell and the browser do not share a JavaScript bridge: a website
 cannot call Capacitor plugins or read the provider key held by the app shell.
-The app currently controls pages only inside this browser; it does not draw
-over other apps or use an Accessibility service.
+An optional Android overlay session can display action tiles over another app.
 
 ## Requirements
 
@@ -58,6 +57,19 @@ checkout. It verifies the downloaded file's SHA-256 before using it.
 4. Start a browser task and verify the consent prompts and resulting screenshot
    are legible. Background and foreground the app to check that the browser
    surface returns in the same position.
+5. Grant **Display over other apps** from the app's Android settings screen,
+   then start the overlay from Glance. The persistent notification and the
+   on-screen Stop control should both be visible.
+6. To enable cross-app controls, open Android Accessibility settings and
+   explicitly enable **Glance foreground verification and gestures**. Switch
+   to another app. Glance should clear the old tiles, pause, and ask whether to
+   use Glance in the newly identified app. Choose **Keep paused** and confirm
+   no actions are sent. Start a fresh overlay session and choose **Use in this
+   app**; try selecting the generic Scroll up, Scroll down, Back, and Pause
+   controls by closing either eye twice over the same tile. If the background
+   camera stream is suspended, two deliberate taps on the same tile are the
+   native fallback. Switch apps again and confirm the new app is paused for
+   approval. Stop from the overlay pill and from the notification action.
 
 The native Java module can be checked without a device using:
 
@@ -89,6 +101,40 @@ cd mobile/android
   most 1280 pixels wide. On Android versions before API 26 the app uses the
   WebView drawing fallback, whose captures may differ from the newer
   PixelCopy path.
+- The system overlay requires the user to grant Android's **Display over
+  other apps** special access. A foreground service keeps the user-started
+  overlay alive and shows a persistent notification with a Stop action. On
+  Android 14 and later, the service uses the `specialUse` foreground-service
+  type with a declared overlay-session purpose; Android may restrict this type
+  and store/device behavior varies. See [Android's special-use service type
+  reference](https://developer.android.com/reference/android/content/pm/ServiceInfo#FOREGROUND_SERVICE_TYPE_SPECIAL_USE).
+- Overlay drawing works without Accessibility. Cross-app target verification
+  and the built-in Scroll/Back actions require a separate, optional
+  Accessibility service that the user enables in Android settings. It reads
+  only foreground package names from window-state events and sends only
+  explicitly double-tapped scroll or Back actions. It does not read the
+  target app's accessibility tree, text, or screenshots. When a foreground
+  package changes, Glance pauses, discards old tiles, and asks before binding
+  the newly detected app. If the service is disconnected or cannot identify
+  the foreground package, it fails closed. App names may fall back to package
+  IDs when Android does not expose a label.
+- Cross-app controls are currently generic and have no screen understanding or
+  model-driven actions for other apps. This build does not capture another
+  app's screen or send it to a provider. After the user starts eye tracking,
+  Android also attempts a camera foreground service while the overlay session
+  is active. The shared WebView gaze loop can then highlight and select a
+  control with two deliberate blinks, including closing only one eye; native
+  two-tap selection remains available if the camera stream pauses. This
+  background camera path and blink selection have **not been tested on a
+  physical Android device** and may be blocked or suspended by Android, the
+  WebView, or the device vendor. Do not consider cross-app gaze selection
+  verified until the device smoke check passes.
+- Accessibility APIs are sensitive and may require review for store
+  distribution. The service does not declare `isAccessibilityTool`; Google's
+  [AccessibilityService policy](https://support.google.com/googleplay/android-developer/answer/10964491?hl=en)
+  explains the limited accessibility-tool exception and automation rules.
 - The declared minimum is API 24, but this environment has no attached Android
-  device, so camera behavior, OEM WebView differences, and on-device visual
-  alignment still need hardware testing.
+  device, so overlay permission flows, package-change events, OEM WebView
+  differences, camera behavior, and visual alignment still need hardware
+  testing. Protected apps may hide overlays or reject injected gestures; Glance
+  does not bypass those platform protections.
