@@ -319,6 +319,13 @@ function App() {
     } catch (e) { setStatus(e.message); }
   };
   actionRef.current = direct;
+  const tapControl = async (id) => {
+    if (!overlayFocus.current.active || id === 'head') return direct(id);
+    const expectedPackage = overlayFocus.current.packageName;
+    if (!expectedPackage) return;
+    try { await AndroidOverlay.tap({ id, expectedPackage }); }
+    catch (error) { setOverlayStatus(`The native control was rejected: ${error.message}`); }
+  };
   let actions = [];
   if (overlayTarget) actions = [{ id: 'back', label: 'Back' }, { id: 'head', label: `Head motion ${headEnabled ? 'On' : 'Off'}` }, { id: 'up', label: 'Scroll up' }, { id: 'down', label: 'Scroll down' }, { id: 'pause', label: 'Pause' }, { id: 'stop', label: 'Stop overlay' }];
   else if (pending) actions = [...pending.options.map((value) => ({ id: `answer:${value}`, label: value })), { id: 'stop', label: 'Stop' }];
@@ -369,11 +376,11 @@ function App() {
     }
   };
   return <main>
-    <header><div><span className="eyemark">◉</span> <strong>Glance</strong></div><button className="plain" data-gaze-action="back" onClick={() => direct('back')}>Back</button><button className="plain" data-gaze-action="head" onClick={() => direct('head')}>Head motion {headEnabled ? 'On' : 'Off'}</button><button className="plain" onClick={() => setSettings(true)}>Task & settings</button></header>
+    <header><div><span className="eyemark">◉</span> <strong>Glance</strong></div><button className="plain" data-gaze-action="back" onClick={() => tapControl('back')}>Back</button><button className="plain" data-gaze-action="head" onClick={() => tapControl('head')}>Head motion {headEnabled ? 'On' : 'Off'}</button><button className="plain" onClick={() => setSettings(true)}>Task & settings</button></header>
     <div className="address"><input aria-label="Web address" value={address} onChange={(e) => setAddress(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && visit()} /><button onClick={visit}>Go</button></div>
     <div className="browser" ref={slot} aria-label="In-app browser">{!native && <p>Mobile browser preview</p>}</div>
     <div className="message" role="status"><strong>{pending ? pending.question : status}</strong><span>{gaze.calibrated ? `Look at a tile; hold either eye for ${blinkMs} ms and release, twice to choose.` : 'Start eye tracking or tap a tile.'}</span></div>
-    <div className="grid">{actions.map(({ id, label }) => <button key={id} data-gaze-action={id} className={'tile' + (looking === id ? ' looking' : '') + (armed === id ? ' armed' : '')} onClick={() => direct(id)}>{label}{armed === id && <small>Blink again to confirm</small>}</button>)}</div>
+    <div className="grid">{actions.map(({ id, label }) => <button key={id} data-gaze-action={id} className={'tile' + (looking === id ? ' looking' : '') + (armed === id ? ' armed' : '')} onClick={() => tapControl(id)}>{label}{armed === id && <small>Blink again to confirm</small>}</button>)}</div>
     <footer><button className="plain" onClick={() => { if (gaze.status === 'idle' || gaze.status === 'error') { setStartCal(true); void gaze.start(); } else setCal(true); }} disabled={gaze.status === 'loading'}>{gaze.status === 'loading' ? 'Starting camera…' : gaze.status === 'idle' || gaze.status === 'error' ? 'Start eye tracking' : 'Calibrate eyes'}</button>{gaze.status !== 'idle' && <button className="plain" onClick={() => { gaze.stop(); setCal(false); setStartCal(false); }}>Stop camera</button>}</footer>
     {settings && <div className="sheet" role="dialog" aria-modal="true" aria-label="Task and settings"><div className="sheet-head"><h1>Ask Glance</h1><button className="plain" onClick={() => setSettings(false)}>Close</button></div>
       <p>Start a task to share the current website address and screenshots with the model provider. Screenshots may contain private information. The camera stays on this device.</p>

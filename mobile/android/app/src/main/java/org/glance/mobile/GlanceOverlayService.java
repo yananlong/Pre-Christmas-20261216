@@ -73,7 +73,7 @@ public final class GlanceOverlayService extends Service {
     private boolean targetVerified;
     private boolean updatesAllowed = true;
     private boolean gestureInProgress;
-    private long armedAt;
+    private final TouchConfirmation touchConfirmation = new TouchConfirmation();
     private List<Tile> tiles = new ArrayList<>();
 
     private final class TileWindow {
@@ -143,6 +143,8 @@ public final class GlanceOverlayService extends Service {
                 if (hasLookingId) service.lookingId = service.containsTile(nextLookingId) ? nextLookingId : null;
                 if (hasArmedId) service.armedId = service.containsTile(nextArmedId) ? nextArmedId : null;
             }
+            String touchArm = service.touchConfirmation.current(SystemClock.elapsedRealtime());
+            if (touchArm != null) service.armedId = touchArm;
             service.renderTiles();
         });
     }
@@ -155,9 +157,16 @@ public final class GlanceOverlayService extends Service {
         for (Tile tile : service.tiles) if (tile.id.equals(id)) { match = tile; break; }
         if (match == null) return false;
         service.armedId = null;
-        service.armedAt = 0;
+        service.touchConfirmation.clear();
         service.runSelectedTile(match);
         return true;
+    }
+
+    static boolean tapTile(String id, String expectedPackage) {
+        GlanceOverlayService service = instance;
+        if (service == null || id == null || Looper.myLooper() != service.main.getLooper() || !isApprovedTarget(expectedPackage)) return false;
+        for (Tile tile : service.tiles) if (tile.id.equals(id)) { service.onTileTap(tile); return true; }
+        return false;
     }
 
     static boolean selectGazePrompt(String id, String expectedPackage) {
@@ -176,7 +185,7 @@ public final class GlanceOverlayService extends Service {
         GlanceOverlayService service = instance;
         if (service != null) service.main.post(() -> {
             service.armedId = null;
-            service.armedAt = 0;
+            service.touchConfirmation.clear();
             service.lookingId = null;
             service.renderAll();
         });
@@ -264,7 +273,7 @@ public final class GlanceOverlayService extends Service {
             pendingTargetPackage = null;
             pendingTargetLabel = null;
             declinedPackage = null;
-            armedAt = 0;
+            touchConfirmation.clear();
             gestureInProgress = false;
             active = true;
             updatesAllowed = true;
@@ -544,15 +553,13 @@ public final class GlanceOverlayService extends Service {
             return;
         }
         long now = SystemClock.elapsedRealtime();
-        if (tile.id.equals(armedId) && now - armedAt <= 8000) {
+        if (touchConfirmation.confirm(tile.id, now)) {
             armedId = null;
-            armedAt = 0;
             renderTiles();
             runSelectedTile(tile);
         } else {
             armedId = tile.id;
             lookingId = tile.id;
-            armedAt = now;
             statusMessage = "Selected " + tile.label + ". Tap the same tile again within 8 seconds to run it.";
             renderAll();
         }
@@ -639,7 +646,7 @@ public final class GlanceOverlayService extends Service {
         tiles.clear();
         lookingId = null;
         armedId = null;
-        armedAt = 0;
+        touchConfirmation.clear();
         statusMessage = "Paused after app switch. Review the prompt before continuing.";
         renderAll();
         updateNotification();
@@ -673,7 +680,7 @@ public final class GlanceOverlayService extends Service {
         updatesAllowed = false; // Old WebView state is never accepted for a newly approved app.
         lookingId = null;
         armedId = null;
-        armedAt = 0;
+        touchConfirmation.clear();
         statusMessage = "Background eye tracking is experimental. If gaze pauses, double-tap a generic control.";
         tiles = genericControls();
         removePrompt();
@@ -699,6 +706,7 @@ public final class GlanceOverlayService extends Service {
         GlanceGazeService.stop(this);
         lookingId = null;
         armedId = null;
+        touchConfirmation.clear();
         statusMessage = "Session remains paused. Stop Glance or return to Glance and start a new session.";
         renderAll();
         updateNotification();
@@ -720,6 +728,7 @@ public final class GlanceOverlayService extends Service {
         tiles.clear();
         lookingId = null;
         armedId = null;
+        touchConfirmation.clear();
         pendingTargetPackage = null;
         pendingTargetLabel = null;
         statusMessage = "Foreground app cannot be verified. Glance is paused and will not send actions.";

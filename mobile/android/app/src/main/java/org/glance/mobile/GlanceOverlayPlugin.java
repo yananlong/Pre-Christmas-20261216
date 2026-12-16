@@ -168,6 +168,16 @@ public final class GlanceOverlayPlugin extends Plugin {
         });
     }
 
+    @PluginMethod public void tap(PluginCall call) {
+        String id = call.getString("id");
+        String expected = call.getString("expectedPackage");
+        getActivity().runOnUiThread(() -> {
+            if (!GlanceOverlayService.tapTile(id, expected)) {
+                call.reject("The control is stale or the reported app is not approved.");
+            } else call.resolve();
+        });
+    }
+
     @PluginMethod public void approveTarget(PluginCall call) {
         if (!GlanceOverlayService.approveCurrentTarget()) {
             call.reject("There is no paused overlay session to approve.");
