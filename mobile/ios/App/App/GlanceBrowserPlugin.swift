@@ -72,7 +72,7 @@ public final class GlanceBrowserPlugin: CAPPlugin, CAPBridgedPlugin, WKNavigatio
             let y = call.getDouble("y") ?? 0
             let width = call.getDouble("width") ?? 0
             let height = call.getDouble("height") ?? 0
-            guard [x, y, width, height].allSatisfy(\.isFinite), width >= 0, height >= 0 else { call.reject("Invalid browser frame"); return }
+            guard [x, y, width, height].allSatisfy({ $0.isFinite }), width >= 0, height >= 0 else { call.reject("Invalid browser frame"); return }
             let cssRect = CGRect(x: CGFloat(x), y: CGFloat(y), width: CGFloat(width), height: CGFloat(height))
             let converted = shell.convert(cssRect, to: parent).intersection(parent.bounds)
             view.frame = converted.isNull || converted.isInfinite ? .zero : converted
