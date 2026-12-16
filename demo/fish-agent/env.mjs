@@ -2,7 +2,7 @@
 import { readFileSync, existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
-import { TEMP_FISH_API_KEY, TEMP_FISH_AGENT_ID } from "./temp-key.mjs";
+import { TEMP_KEYS } from "../../temp-keys.mjs";
 
 export const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, "..", "..");
@@ -15,9 +15,9 @@ for (const file of [join(root, ".env"), join(here, ".env")]) {
   }
 }
 
-// Temporary hard-coded fallback (see temp-key.mjs).
-process.env.FISH_API_KEY ||= TEMP_FISH_API_KEY;
-if (!process.env.AGENT_ID && !existsSync(join(here, ".fish-agent.json"))) process.env.AGENT_ID = TEMP_FISH_AGENT_ID;
+// Temporary hard-coded fallback (see temp-keys.mjs).
+process.env.FISH_API_KEY ||= TEMP_KEYS.fishApiKey;
+if (!process.env.AGENT_ID && !existsSync(join(here, ".fish-agent.json"))) process.env.AGENT_ID = TEMP_KEYS.fishAgentId;
 
 export function requireKey() {
   if (!process.env.FISH_API_KEY) {

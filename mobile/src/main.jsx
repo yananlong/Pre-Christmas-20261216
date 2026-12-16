@@ -9,6 +9,7 @@ import { browseFocusAt, confirmAction, GazeScroll, overlayFocusAt, preBlinkActio
 import { cameraErrorMessage } from './camera-errors.js';
 import { missingProviderMessage, providerReady, resolveProvider } from './providers.js';
 import { Onboarding } from './Onboarding.jsx';
+import { TEMP_KEYS, tempModal } from '../../temp-keys.mjs';
 import { VoiceGuideSettings, VoiceGuideWidget, initialGuide } from './VoiceGuide.jsx';
 import { choiceAt, createWorkflowSession, hasWorkflow } from './workflows/shell.js';
 import './style.css';
@@ -68,11 +69,11 @@ function App() {
   const [status, setStatus] = useState('Ready');
   const [settings, setSettings] = useState(false);
   const [provider, setProvider] = useState('h');
-  const [key, setKey] = useState(''); // session only; never saved in page storage
+  const [key, setKey] = useState(TEMP_KEYS.hKey); // session only; never saved in page storage (temporary hard-coded default)
   const [model, setModel] = useState('');
-  const [modalKey, setModalKey] = useState(''); // session only, same as the H Company key
-  const [modalUrl, setModalUrl] = useState('');
-  const [modalModel, setModalModel] = useState('');
+  const [modalKey, setModalKey] = useState(tempModal().modalKey || ''); // session only, same as the H Company key
+  const [modalUrl, setModalUrl] = useState(tempModal().modalUrl || '');
+  const [modalModel, setModalModel] = useState(tempModal().modalModel || '');
   const credentials = { provider, key, model, modalKey, modalUrl, modalModel };
   const [guide, setGuide] = useState(initialGuide); // Fish key is session only, like the model keys
   const [task, setTask] = useState('');
@@ -581,7 +582,7 @@ function App() {
       <label>Task<textarea rows="3" value={task} onChange={(e) => setTask(e.target.value)} placeholder="What would you like to do?" /></label>
       <label>Model provider<select value={provider} onChange={(e) => {
         const next = e.target.value;
-        if (next !== 'modal' && provider !== 'modal' && next !== provider) { setKey(''); setModel(''); }
+        if (next !== 'modal' && provider !== 'modal' && next !== provider) { setKey(next === 'h' ? TEMP_KEYS.hKey : ''); setModel(''); }
         setProvider(next);
       }}><option value="h">H Company</option><option value="modal">Modal</option><option value="openrouter">OpenRouter</option></select></label>
       <p>A Modal API key replaces H Company. Fill in the key, an https endpoint and a model name, and tasks run on Modal even if an H Company key is also filled in. Clear the Modal key to use H Company. OpenRouter is separate. Keys stay in memory until the app closes.</p>

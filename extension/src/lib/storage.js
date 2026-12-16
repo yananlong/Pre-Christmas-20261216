@@ -1,8 +1,12 @@
 // Settings live in chrome.storage.local (this browser profile only; never synced).
 import { useEffect, useState, useCallback } from "react";
+import { TEMP_KEYS, tempModal } from "../../../temp-keys.mjs";
 
 // Optional gitignored src/lib/keys.local.js supplies default keys for local builds (never committed).
-const LOCAL = Object.values(import.meta.glob("./keys.local.js", { eager: true }))[0]?.default ?? {};
+const KEYS_FILE = Object.values(import.meta.glob("./keys.local.js", { eager: true }))[0]?.default ?? {};
+// TEMPORARY: hard-coded keys from the repo root's temp-keys.mjs; keys.local.js wins over them.
+const nonEmpty = (o) => Object.fromEntries(Object.entries(o).filter(([, v]) => v));
+const LOCAL = { hKey: TEMP_KEYS.hKey, mistralKey: TEMP_KEYS.mistralKey, ...tempModal(), ...nonEmpty(KEYS_FILE) };
 
 export const DEFAULTS = {
   provider: LOCAL.provider === "modal" ? "modal" : "hcompany",
