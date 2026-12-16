@@ -7,6 +7,7 @@ import android.app.PendingIntent;
 import android.app.Service;
 import android.content.Context;
 import android.content.Intent;
+import android.content.res.Configuration;
 import android.content.pm.ServiceInfo;
 import android.graphics.Color;
 import android.graphics.Point;
@@ -73,6 +74,7 @@ public final class GlanceOverlayService extends Service {
     private boolean gestureInProgress;
     private boolean choosing;
     private long lastScrollAt = -1;
+    private int orientation;
     private final TouchConfirmation touchConfirmation = new TouchConfirmation();
     private List<Tile> tiles = new ArrayList<>();
 
@@ -254,7 +256,17 @@ public final class GlanceOverlayService extends Service {
         super.onCreate();
         instance = this;
         windowManager = (WindowManager) getSystemService(WINDOW_SERVICE);
+        orientation = getResources().getConfiguration().orientation;
         createNotificationChannel();
+    }
+
+    @Override public void onConfigurationChanged(Configuration configuration) {
+        super.onConfigurationChanged(configuration);
+        if (configuration.orientation != orientation) {
+            orientation = configuration.orientation;
+            // Both calibration and the overlay's screen coordinates have changed.
+            if (active) pauseForUnverifiedTarget();
+        }
     }
 
     @Override public int onStartCommand(Intent intent, int flags, int startId) {
