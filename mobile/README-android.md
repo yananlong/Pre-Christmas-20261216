@@ -42,6 +42,12 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 adb shell monkey -p org.glance.mobile 1
 ```
 
+An optional GitHub Actions workflow is provided as
+`mobile/ci/android-debug.yml.example`. A maintainer with GitHub's `workflow`
+permission can place it under `.github/workflows/` to build pull requests and
+upload an APK plus checksum as a 14-day artifact. The example is not active in
+this branch. Builds are debug-signed, not signed for release.
+
 The `assets` build step may fetch the pinned MediaPipe face model on a fresh
 checkout. It verifies the downloaded file's SHA-256 before using it.
 
