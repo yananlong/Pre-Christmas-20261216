@@ -111,3 +111,20 @@ Both return `{ remove() }`.
 - Gaze selection of workflow choices needs the app shell to map gaze to `tileAt`; until that is
   wired, choices can be confirmed with the native two-tap fallback.
 - None of this has been run on a physical device.
+
+## App shell wiring
+
+`shell.js` is the only place the shell touches the per-app controllers. On `targetApproved` for
+`com.instagram.android` or `com.deliveroo.orderapp`, `main.jsx` starts a session; every reset event
+(`targetChanged`, `targetDeclined`, `targetUnverified`, `dismiss`, `sessionPaused`) stops it.
+
+- While choices are on the overlay, gaze picks a tile and two long-blink selections of the same
+  tile confirm it. The top and bottom centre edge zones always scroll and never select.
+- Gaze scrolling goes through the controller (`session.scroll`), because the native gaze scroll is
+  paused while choices are showing. Deliveroo closes its choices, scrolls, then reopens them.
+- Instagram's Send tile is the only choice routed to `confirmDeliberate()`; it exists only on the
+  staged-share confirmation view.
+- Only the workflow's choices are drawn (at most four), so the head-motion, Pause and Close tiles
+  are not on screen while choices are showing. Stop stays in the notification.
+- Not verified on a device or against the real apps; label and selector guesses are listed in each
+  app's README.
