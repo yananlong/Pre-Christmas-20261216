@@ -76,12 +76,12 @@ public final class GlanceAccessibilityService extends AccessibilityService {
         float startX, startY, endX, endY;
         if ("scroll_up".equals(action) || "up".equals(action)) {
             startX = endX = width * 0.5f;
-            startY = height * 0.68f;
-            endY = height * 0.34f;
-        } else if ("scroll_down".equals(action) || "down".equals(action)) {
-            startX = endX = width * 0.5f;
             startY = height * 0.34f;
             endY = height * 0.68f;
+        } else if ("scroll_down".equals(action) || "down".equals(action)) {
+            startX = endX = width * 0.5f;
+            startY = height * 0.68f;
+            endY = height * 0.34f;
         } else {
             return false;
         }

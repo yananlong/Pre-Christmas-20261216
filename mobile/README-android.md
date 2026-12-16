@@ -59,31 +59,35 @@ checkout. It verifies the downloaded file's SHA-256 before using it.
 2. Try an HTTP address. Glance should reject it. HTTPS pages that redirect to
    HTTP, request camera/microphone access, or try to open a popup should also
    be blocked.
-3. Start eye tracking and grant the Android camera permission. Confirm that
-   calibration and gaze selection work, then stop tracking and confirm camera
-   access ends. The gaze model requests the front camera at an ideal 640×480
-   resolution with audio disabled.
+3. On first launch follow eye setup: grant camera access, position your face,
+   follow the calibration dot and try the eye-selection practice. Check denial,
+   retry, cancellation and **Replay eye setup** in settings. Calibration is
+   session-only; stopping the camera requires calibration again. The tracker
+   requests the front camera at an ideal 640×480 with audio disabled.
 4. Start a browser task and verify the consent prompts and resulting screenshot
    are legible. Background and foreground the app to check that the browser
    surface returns in the same position.
 5. Grant **Display over other apps** from the app's Android settings screen,
-   then start the overlay from Glance. The persistent notification and the
-   on-screen Stop control should both be visible.
+   then start the overlay from Glance. The persistent notification contains
+   a Stop action.
 6. To enable cross-app controls, open Android Accessibility settings and
    explicitly enable **Glance app detection and gestures**. Switch
    to another app. Glance should clear the old tiles, pause, and ask whether to
    use Glance in the newly identified app. Choose **Keep paused** and confirm
    no actions are sent. Start a fresh overlay session and choose **Use in this
    app**. The prompt also supports eye holds: look left for Use and right for
-   Keep paused. Try selecting the compact Back, Scroll, Pause, Stop, and Head
-   motion controls by holding either eye closed for the configured time (700 ms by
+   Keep paused. In browsing mode, hold gaze at top/bottom centre for 500 ms to
+   scroll and return to the middle before repeating. Open the Controls tile to
+   show up to four choices: Back, Head motion, Pause and Close controls.
+   Confirm scrolling is disabled while those choices are visible. Select a
+   control by holding either eye closed for the configured time (700 ms by
    default) and releasing, twice over the same tile within eight seconds.
    A short closure, loss of face, or a gap in camera frames cancels the hold.
    Adjust the hold time from 500 to 1500 ms in Task & settings. If the background
    camera stream is suspended, two deliberate taps on the same tile are the
    native fallback. Switch apps again and confirm the new app is paused for
-   approval. Stop from the overlay pill and from the notification action.
-7. Use the persistent **Head motion On/Off** switch. When On, the first valid
+   approval. Stop from the notification action.
+7. Open Controls and use **Head motion On/Off**. When On, the first valid
    head pose becomes neutral and subsequent movement adds a bounded offset to
    gaze focus. The switch never sends navigation; when Off, gaze and blink
    selection remain available. This experimental focus assist needs testing on
@@ -132,8 +136,8 @@ cd mobile/android
 - Overlay drawing works without Accessibility. Cross-app target matching
   and the built-in Scroll/Back actions require a separate, optional
   Accessibility service that the user enables in Android settings. It reads
-  only source package names from window-state events and sends only
-  explicitly confirmed scroll or Back actions. It does not read the
+  only source package names from window-state events. A gaze dwell in browsing
+  can send a scroll, while Back requires deliberate confirmation. It does not read the
   target app's accessibility tree, text, or screenshots. When a foreground
   package changes, Glance pauses, discards old tiles, and asks before binding
   the newly detected app. If the service is disconnected or cannot identify
@@ -148,7 +152,8 @@ cd mobile/android
   app's screen or send it to a provider. After the user starts eye tracking,
   Android also attempts a camera foreground service while the overlay session
   is active. The shared WebView gaze loop can then highlight and select a
-  control with two deliberate holds and releases of either eye; native
+  control with two deliberate holds and releases of either eye, or scroll in
+  browsing mode with a gaze dwell; native
   two-tap selection remains available if the camera stream pauses. This
   background camera path and blink selection have **not been tested on a
   physical Android device** and may be blocked or suspended by Android, the

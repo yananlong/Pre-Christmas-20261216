@@ -54,8 +54,6 @@ public final class GlanceOverlayService extends Service {
     private final Handler main = new Handler(Looper.getMainLooper());
     private final List<TileWindow> tileWindows = new ArrayList<>();
     private WindowManager windowManager;
-    private TextView stopControl;
-    private TextView headControl;
     private TextView statusView;
     private LinearLayout promptView;
     private WindowManager.LayoutParams promptParams;
@@ -73,6 +71,8 @@ public final class GlanceOverlayService extends Service {
     private boolean targetVerified;
     private boolean updatesAllowed = true;
     private boolean gestureInProgress;
+    private boolean choosing;
+    private long lastScrollAt = -1;
     private final TouchConfirmation touchConfirmation = new TouchConfirmation();
     private List<Tile> tiles = new ArrayList<>();
 
@@ -152,7 +152,7 @@ public final class GlanceOverlayService extends Service {
     static boolean selectGazeTile(String id, String expectedPackage) {
         GlanceOverlayService service = instance;
         if (service == null || id == null) return false;
-        if (Looper.myLooper() != service.main.getLooper() || !isApprovedTarget(expectedPackage)) return false;
+        if (Looper.myLooper() != service.main.getLooper() || service.gestureInProgress || !isApprovedTarget(expectedPackage)) return false;
         Tile match = null;
         for (Tile tile : service.tiles) if (tile.id.equals(id)) { match = tile; break; }
         if (match == null) return false;
@@ -164,9 +164,21 @@ public final class GlanceOverlayService extends Service {
 
     static boolean tapTile(String id, String expectedPackage) {
         GlanceOverlayService service = instance;
-        if (service == null || id == null || Looper.myLooper() != service.main.getLooper() || !isApprovedTarget(expectedPackage)) return false;
+        if (service == null || id == null || Looper.myLooper() != service.main.getLooper() || service.gestureInProgress || !isApprovedTarget(expectedPackage)) return false;
         for (Tile tile : service.tiles) if (tile.id.equals(id)) { service.onTileTap(tile); return true; }
         return false;
+    }
+
+    static boolean scrollByGaze(String direction, String expectedPackage) {
+        GlanceOverlayService service = instance;
+        if (service == null || Looper.myLooper() != service.main.getLooper()) return false;
+        long now = SystemClock.elapsedRealtime();
+        if (!GazeScrollGuard.allows(service.choosing, service.gestureInProgress,
+                isApprovedTarget(expectedPackage), direction, now, service.lastScrollAt)) return false;
+        service.lastScrollAt = now;
+        boolean dispatched = GlanceAccessibilityService.performSelectedAction("scroll_" + direction, expectedPackage);
+        if (!dispatched) service.setStatus("Android did not accept the scroll gesture.");
+        return dispatched;
     }
 
     static boolean selectGazePrompt(String id, String expectedPackage) {
@@ -267,23 +279,25 @@ public final class GlanceOverlayService extends Service {
                 return START_NOT_STICKY;
             }
             launchPackage = intent.getStringExtra("launchPackage");
-            tiles = parseTiles(intent.getStringExtra("tiles"));
-            lookingId = intent.getStringExtra("lookingId");
-            armedId = intent.getStringExtra("armedId");
+            tiles.clear();
+            lookingId = null;
+            armedId = null;
             pendingTargetPackage = null;
             pendingTargetLabel = null;
             declinedPackage = null;
             touchConfirmation.clear();
             gestureInProgress = false;
             active = true;
-            updatesAllowed = true;
+            updatesAllowed = false;
+            choosing = false;
+            lastScrollAt = -1;
             String foreground = GlanceAccessibilityService.getForegroundPackage();
             if (GlanceAccessibilityService.isConnected() && launchPackage != null && launchPackage.equals(foreground)) {
                 targetPackage = launchPackage;
                 targetLabel = resolveAppLabel(targetPackage);
-                targetVerified = true;
-                paused = false;
-                statusMessage = null;
+                targetVerified = false;
+                paused = true;
+                statusMessage = "Switch to another app; Glance will ask before using it.";
             } else {
                 targetPackage = null;
                 targetLabel = null;
@@ -325,7 +339,7 @@ public final class GlanceOverlayService extends Service {
         PendingIntent openPending = openIntent == null ? null : PendingIntent.getActivity(this, NOTIFICATION_ID + 1,
                 openIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP),
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-        String text = paused ? "Paused · tap the overlay's Stop control to end" : "Overlay active for " + safeLabel(targetLabel);
+        String text = paused ? "Paused · use Stop to end the session" : "Overlay active for " + safeLabel(targetLabel);
         return new NotificationCompat.Builder(this, CHANNEL_ID)
                 .setSmallIcon(R.mipmap.ic_launcher)
                 .setContentTitle("Glance overlay session")
@@ -347,8 +361,6 @@ public final class GlanceOverlayService extends Service {
     private void renderAll() {
         if (windowManager == null) return;
         renderTiles();
-        renderStopControl();
-        renderHeadControl();
         renderStatus();
         renderPrompt();
     }
@@ -363,7 +375,7 @@ public final class GlanceOverlayService extends Service {
         if (!active || !targetVerified || paused || gestureInProgress || windowManager == null) return;
         int count = tiles.size();
         if (count == 0) return;
-        int columns = count > 6 ? 3 : 2;
+        int columns = 2;
         int rows = (count + columns - 1) / columns;
         Point screen = screenSize();
         int gap = dp(8);
@@ -416,60 +428,7 @@ public final class GlanceOverlayService extends Service {
         return bg;
     }
 
-    private void renderStopControl() {
-        if (windowManager == null) return;
-        if (stopControl != null) {
-            try { windowManager.removeViewImmediate(stopControl); } catch (RuntimeException ignored) {}
-            stopControl = null;
-        }
-        if (!active || gestureInProgress) return;
-        stopControl = new TextView(this);
-        stopControl.setText("Glance  ·  Stop");
-        stopControl.setTextColor(Color.WHITE);
-        stopControl.setTextSize(14);
-        stopControl.setGravity(Gravity.CENTER);
-        stopControl.setPadding(dp(16), dp(10), dp(16), dp(10));
-        stopControl.setBackground(pillBackground(Color.argb(238, 33, 37, 41), Color.WHITE));
-        stopControl.setOnClickListener(v -> stopSession());
-        WindowManager.LayoutParams params = new WindowManager.LayoutParams(
-                WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT,
-                overlayWindowType(), WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE |
-                        WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL |
-                        WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
-                android.graphics.PixelFormat.TRANSLUCENT);
-        params.gravity = Gravity.TOP | Gravity.LEFT;
-        params.x = dp(8);
-        params.y = dp(10);
-        try { windowManager.addView(stopControl, params); } catch (RuntimeException ignored) { stopControl = null; }
-    }
-
     private String headLabel() { return "Head motion " + (GlanceControls.headMotionEnabled(this) ? "On" : "Off"); }
-
-    private void renderHeadControl() {
-        if (windowManager == null) return;
-        if (headControl != null) {
-            try { windowManager.removeViewImmediate(headControl); } catch (RuntimeException ignored) {}
-            headControl = null;
-        }
-        if (!active || gestureInProgress) return;
-        headControl = new TextView(this);
-        headControl.setText(headLabel());
-        headControl.setTextColor(Color.WHITE);
-        headControl.setTextSize(14);
-        headControl.setGravity(Gravity.CENTER);
-        headControl.setPadding(dp(16), dp(10), dp(16), dp(10));
-        headControl.setBackground(pillBackground(Color.argb(238, 33, 37, 41), Color.WHITE));
-        headControl.setOnClickListener(v -> GlanceControls.setHeadMotionEnabled(this, !GlanceControls.headMotionEnabled(this)));
-        WindowManager.LayoutParams params = new WindowManager.LayoutParams(
-                WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT,
-                overlayWindowType(), WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE |
-                        WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL |
-                        WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
-                android.graphics.PixelFormat.TRANSLUCENT);
-        params.gravity = Gravity.TOP | Gravity.RIGHT;
-        params.x = dp(8); params.y = dp(10);
-        try { windowManager.addView(headControl, params); } catch (RuntimeException ignored) { headControl = null; }
-    }
 
     private void renderStatus() {
         if (windowManager == null) return;
@@ -567,6 +526,8 @@ public final class GlanceOverlayService extends Service {
 
     private void runSelectedTile(Tile tile) {
         String id = tile.id.toLowerCase();
+        if ("controls".equals(id)) { setChoiceMode(true); return; }
+        if ("close".equals(id)) { setChoiceMode(false); return; }
         if ("head".equals(id)) {
             GlanceControls.setHeadMotionEnabled(this, !GlanceControls.headMotionEnabled(this));
             statusMessage = headLabel() + ". No navigation was sent.";
@@ -581,6 +542,7 @@ public final class GlanceOverlayService extends Service {
             GlanceGazeService.stop(this);
             renderAll();
             updateNotification();
+            GlanceOverlayPlugin.emit("sessionPaused", new JSObject());
             return;
         }
         String action = "up".equals(id) ? "scroll_up" : "down".equals(id) ? "scroll_down" : id;
@@ -591,7 +553,8 @@ public final class GlanceOverlayService extends Service {
                 return;
             }
             statusMessage = tile.label + " sent to " + safeLabel(targetLabel) + ".";
-            renderStatus();
+            if ("back".equals(action)) setChoiceMode(false);
+            else renderStatus();
         } else {
             JSObject data = new JSObject();
             data.put("id", tile.id);
@@ -601,6 +564,19 @@ public final class GlanceOverlayService extends Service {
             statusMessage = "This tile needs Glance to be open; no action was sent to the target app.";
             renderStatus();
         }
+    }
+
+    private void setChoiceMode(boolean next) {
+        choosing = next;
+        lookingId = null; armedId = null; touchConfirmation.clear();
+        tiles = next ? choiceControls() : browsingControls();
+        statusMessage = next ? "Controls open. Scrolling is paused until Close." :
+                "Look at top or bottom centre to scroll. Return to centre before repeating.";
+        renderAll();
+        JSObject data = new JSObject();
+        data.put("mode", next ? "choices" : "browsing");
+        data.put("packageName", targetPackage);
+        GlanceOverlayPlugin.emit("modeChanged", data);
     }
 
     private void onForegroundPackage(String packageName) {
@@ -618,9 +594,9 @@ public final class GlanceOverlayService extends Service {
             if (launchPackage != null && launchPackage.equals(packageName)) {
                 targetPackage = packageName;
                 targetLabel = resolveAppLabel(packageName);
-                targetVerified = true;
-                paused = false;
-                statusMessage = null;
+                targetVerified = false;
+                paused = true;
+                statusMessage = "Switch to another app; Glance will ask before using it.";
                 renderAll();
                 updateNotification();
             } else {
@@ -647,6 +623,8 @@ public final class GlanceOverlayService extends Service {
         lookingId = null;
         armedId = null;
         touchConfirmation.clear();
+        choosing = false;
+        lastScrollAt = -1;
         statusMessage = "Paused after app switch. Review the prompt before continuing.";
         renderAll();
         updateNotification();
@@ -681,8 +659,10 @@ public final class GlanceOverlayService extends Service {
         lookingId = null;
         armedId = null;
         touchConfirmation.clear();
-        statusMessage = "Background eye tracking is experimental. If gaze pauses, double-tap a generic control.";
-        tiles = genericControls();
+        choosing = false;
+        lastScrollAt = -1;
+        statusMessage = "Look at top or bottom centre to scroll. Return to centre before repeating.";
+        tiles = browsingControls();
         removePrompt();
         renderAll();
         updateNotification();
@@ -690,6 +670,7 @@ public final class GlanceOverlayService extends Service {
         data.put("packageName", targetPackage);
         data.put("appName", safeLabel(targetLabel));
         data.put("freshTaskRequired", true);
+        data.put("mode", "browsing");
         GlanceOverlayPlugin.emit("targetApproved", data);
     }
 
@@ -746,14 +727,6 @@ public final class GlanceOverlayService extends Service {
         GlanceGazeService.stop(this);
         removeTileWindows();
         removePrompt();
-        if (stopControl != null) {
-            try { windowManager.removeView(stopControl); } catch (RuntimeException ignored) {}
-            stopControl = null;
-        }
-        if (headControl != null) {
-            try { windowManager.removeView(headControl); } catch (RuntimeException ignored) {}
-            headControl = null;
-        }
         if (statusView != null) {
             try { windowManager.removeView(statusView); } catch (RuntimeException ignored) {}
             statusView = null;
@@ -827,7 +800,7 @@ public final class GlanceOverlayService extends Service {
     private static List<Tile> parseTiles(JSONArray values) {
         List<Tile> parsed = new ArrayList<>();
         if (values == null) return parsed;
-        for (int i = 0; i < Math.min(values.length(), 9); i++) {
+        for (int i = 0; i < Math.min(values.length(), 4); i++) {
             JSONObject item = values.optJSONObject(i);
             if (item == null) continue;
             String id = item.optString("id", "").trim();
@@ -838,14 +811,18 @@ public final class GlanceOverlayService extends Service {
         return parsed;
     }
 
-    private static List<Tile> genericControls() {
+    private static List<Tile> browsingControls() {
+        List<Tile> controls = new ArrayList<>();
+        controls.add(new Tile("controls", "Controls"));
+        return controls;
+    }
+
+    private static List<Tile> choiceControls() {
         List<Tile> controls = new ArrayList<>();
         controls.add(new Tile("back", "Back"));
         controls.add(new Tile("head", "Head motion"));
-        controls.add(new Tile("up", "Scroll up"));
-        controls.add(new Tile("down", "Scroll down"));
         controls.add(new Tile("pause", "Pause"));
-        controls.add(new Tile("stop", "Stop"));
+        controls.add(new Tile("close", "Close controls"));
         return controls;
     }
 
@@ -859,14 +836,6 @@ public final class GlanceOverlayService extends Service {
         active = false;
         removeTileWindows();
         removePrompt();
-        if (stopControl != null && windowManager != null) {
-            try { windowManager.removeView(stopControl); } catch (RuntimeException ignored) {}
-            stopControl = null;
-        }
-        if (headControl != null && windowManager != null) {
-            try { windowManager.removeView(headControl); } catch (RuntimeException ignored) {}
-            headControl = null;
-        }
         if (statusView != null && windowManager != null) {
             try { windowManager.removeView(statusView); } catch (RuntimeException ignored) {}
             statusView = null;
