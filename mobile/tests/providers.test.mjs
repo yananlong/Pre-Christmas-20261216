@@ -14,23 +14,24 @@ test('modal URLs only become https chat completions', () => {
   assert.equal(modalChatUrl('https://wk-test.ws-test@glance.modal.direct'), '');
 });
 
-test('legacy provider remains the agent when its key is present', () => {
-  const s = { provider: 'h', key: 'h-key', model: '', ...modal };
+test('a Modal API key replaces legacy provider even when that key is present', () => {
+  const s = { provider: 'h', key: 'h-key', model: 'legacy-model-3', ...modal };
+  const p = resolveProvider(s);
+  assert.equal(p.kind, 'modal');
+  assert.equal(p.key, 'wk-test.ws-test');
+  assert.equal(p.model, 'example-model');
+  assert.equal(p.url, 'https://glance.us-west.modal.direct/v1/chat/completions');
+  assert.equal(p.thinking, false);
+  assert.equal(providerReady(s), true);
+});
+
+test('legacy provider is used only when the Modal key is empty', () => {
+  const s = { provider: 'h', key: 'h-key', model: '', modalKey: '  ', modalUrl: modal.modalUrl, modalModel: modal.modalModel };
   const p = resolveProvider(s);
   assert.equal(p.kind, 'h');
   assert.equal(p.key, 'h-key');
   assert.equal(p.model, 'legacy-model-1');
   assert.equal(p.thinking, true);
-  assert.equal(providerReady(s), true);
-});
-
-test('Modal supplements legacy provider when that key is empty', () => {
-  const s = { provider: 'h', key: '  ', model: '', ...modal };
-  const p = resolveProvider(s);
-  assert.equal(p.kind, 'modal');
-  assert.equal(p.url, 'https://glance.us-west.modal.direct/v1/chat/completions');
-  assert.equal(p.key, 'wk-test.ws-test');
-  assert.equal(p.model, 'example-model');
   assert.equal(providerReady(s), true);
 });
 

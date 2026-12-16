@@ -538,7 +538,7 @@ function App() {
         if (next !== 'modal' && provider !== 'modal' && next !== provider) { setKey(''); setModel(''); }
         setProvider(next);
       }}><option value="h">legacy provider</option><option value="modal">Modal</option><option value="openrouter">OpenRouter</option></select></label>
-      <p>legacy provider is the agent. A Modal API key runs it when the legacy provider key is empty, and whenever Modal is selected. Keys stay in memory until the app closes.</p>
+      <p>A Modal API key replaces legacy provider. Fill in the key, an https endpoint and a model name, and tasks run on Modal even if an legacy provider key is also filled in. Clear the Modal key to use legacy provider. OpenRouter is separate. Keys stay in memory until the app closes.</p>
       {provider !== 'modal' && <>
         <label>{provider === 'openrouter' ? 'OpenRouter' : 'legacy provider'} API key <span>(kept only until the app closes)</span><input type="password" autoComplete="off" value={key} onChange={(e) => setKey(e.target.value)} /></label>
         <label>Model <span>(optional)</span><input value={model} onChange={(e) => setModel(e.target.value)} placeholder={provider === 'h' ? 'legacy-model-1' : 'openrouter/free'} /></label>

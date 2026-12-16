@@ -16,18 +16,10 @@ test("modal endpoint URLs are pinned to https chat completions", () => {
   assert.equal(modalChatUrl("https://user:pass@glance.us-west.modal.direct"), "");
 });
 
-test("an legacy provider key stays the agent when both keys are present", () => {
+test("a Modal API key replaces legacy provider even when that key is saved", () => {
   const s = { provider: "legacy-provider", hKey: "h-key", agentModel: "legacy-model-1", ...modal };
   assert.equal(hasProvider(s), true);
-  assert.equal(providerFor(s, "agentModel").name, "legacy provider");
-  assert.equal(providerFor(s, "agentModel").key, "h-key");
-  assert.equal(agentLabel(s), "Agent");
-});
-
-test("a Modal API key supplements a missing legacy provider key", () => {
-  const s = { provider: "legacy-provider", hKey: "", ...modal };
-  assert.equal(hasProvider(s), true);
-  const p = providerFor(s, "suggestModel");
+  const p = providerFor(s, "agentModel");
   assert.equal(p.name, "Modal");
   assert.equal(p.key, "wk-test.ws-test");
   assert.equal(p.model, "example-model");
@@ -35,13 +27,19 @@ test("a Modal API key supplements a missing legacy provider key", () => {
   assert.equal(agentLabel(s), "Modal");
 });
 
-test("selecting Modal uses it even when an legacy provider key is saved", () => {
-  const s = { provider: "modal", hKey: "h-key", agentModel: "legacy-model-1", ...modal };
-  assert.equal(providerFor(s, "agentModel").name, "Modal");
+test("legacy provider is used only when the Modal key is empty", () => {
+  const s = { provider: "legacy-provider", hKey: "h-key", agentModel: "legacy-model-1", suggestModel: "legacy-model-3", modalKey: "  ", modalUrl: modal.modalUrl, modalModel: modal.modalModel };
+  assert.equal(hasProvider(s), true);
+  const p = providerFor(s, "suggestModel");
+  assert.equal(p.name, "legacy provider");
+  assert.equal(p.key, "h-key");
+  assert.equal(p.model, "legacy-model-3");
+  assert.equal(agentLabel(s), "Agent");
 });
 
-test("Modal is not ready without the API key", () => {
-  const s = { provider: "modal", hKey: "", modalKey: "", modalUrl: modal.modalUrl, modalModel: modal.modalModel };
+test("a Modal key without an endpoint does not fall back to legacy provider", () => {
+  const s = { provider: "legacy-provider", hKey: "h-key", modalKey: "wk-test.ws-test", modalUrl: "", modalModel: "" };
   assert.equal(hasProvider(s), false);
   assert.equal(providerFor(s, "agentModel").name, "Modal");
+  assert.equal(providerFor(s, "agentModel").key, "wk-test.ws-test");
 });
