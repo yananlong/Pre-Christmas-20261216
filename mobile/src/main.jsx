@@ -9,6 +9,7 @@ import { browseFocusAt, confirmAction, GazeScroll, overlayFocusAt, preBlinkActio
 import { cameraErrorMessage } from './camera-errors.js';
 import { missingProviderMessage, providerReady, resolveProvider } from './providers.js';
 import { Onboarding } from './Onboarding.jsx';
+import { choiceAt, createWorkflowSession, hasWorkflow } from './workflows/shell.js';
 import './style.css';
 
 // Only the local app shell has this bridge. The separate browser view has none.
@@ -96,12 +97,34 @@ function App() {
   const slot = useRef(null), pendingRef = useRef(null), controller = useRef(null), runningRef = useRef(false), coreRef = useRef(null);
   const picks = useRef([]), lookingRef = useRef(null), armedRef = useRef(null), actionRef = useRef(() => {}), gazeActive = useRef(true);
   const scrollGate = useRef(new GazeScroll());
+  const workflow = useRef({ session: null, choices: [] }); // app-specific choices for the approved app (Instagram, Deliveroo)
   const headState = useRef({ enabled: false, anchor: null });
   const updateHeadState = useCallback((enabled) => {
     headState.current = { enabled: !!enabled, anchor: null };
     picks.current = []; scrollGate.current.reset(); armedRef.current = null; setArmed(null); setHeadEnabled(!!enabled);
   }, []);
   const overlayFocus = useRef({ active: false, packageName: null, pendingPackage: null, mode: 'paused' });
+  const stopWorkflow = useCallback(async () => {
+    const { session } = workflow.current;
+    workflow.current = { session: null, choices: [] };
+    if (session) await session.stop().catch(() => {});
+  }, []);
+  const startWorkflow = useCallback(async (packageName) => {
+    const session = createWorkflowSession(packageName, AndroidOverlay);
+    if (!session) return;
+    workflow.current = { session, choices: [] };
+    session.onChange(({ choices }) => {
+      if (workflow.current.session !== session) return;
+      const changed = choices.join('|') !== workflow.current.choices.join('|');
+      workflow.current.choices = choices;
+      if (changed) { picks.current = []; armedRef.current = null; setArmed(null); lookingRef.current = null; setLooking(null); }
+    });
+    const result = await session.start().catch((error) => ({ status: 'error', reason: error.message }));
+    if (workflow.current.session !== session) return;
+    if (result?.status === 'error' || result?.status === 'blocked' || result?.status === 'stopped') {
+      setOverlayStatus(`App actions are unavailable: ${result.reason || result.status}. Scrolling still works.`);
+    }
+  }, []);
   const overlayLifecycle = useRef({ active: false, calibrated: false });
   const screenOrientation = useRef(innerWidth > innerHeight);
   const permissionPending = useRef(false);
@@ -121,6 +144,12 @@ function App() {
     } else if (overlayFocus.current.active && overlayFocus.current.pendingPackage) {
       scrollGate.current.reset();
       id = overlayFocusAt(fx, fy, true);
+    } else if (overlayFocus.current.active && overlayFocus.current.packageName && overlayFocus.current.mode === 'browsing' && workflow.current.session && workflow.current.choices.length) {
+      // App workflow choices are on the overlay: gaze picks a tile, the top/bottom centre edge scrolls.
+      id = choiceAt(fx, fy, workflow.current.choices);
+      const direction = scrollGate.current.step(now, fx, fy, true);
+      const session = workflow.current.session;
+      if (direction) void session.scroll(direction).catch((error) => setOverlayStatus(`Scroll was not sent: ${error.message}`));
     } else if (overlayFocus.current.active && overlayFocus.current.packageName) {
       if (overlayFocus.current.mode === 'browsing') {
         id = browseFocusAt(fx, fy);
@@ -295,12 +324,14 @@ function App() {
       setOverlayStatus(`${label || 'Native control'} was handled${targetPackage ? ` in ${targetPackage}` : ''}.`);
     });
     void listen('dismiss', () => {
+      void stopWorkflow();
       overlayFocus.current = { active: false, packageName: null, pendingPackage: null, mode: 'paused' };
       scrollGate.current.reset(); setOverlayMode('paused');
       gazeActive.current = !document.hidden && gazeActive.current;
       setOverlayActive(false); setOverlayTarget(null); setOverlayPending(null); setOverlayStatus('The cross-app overlay was closed.');
     });
     void listen('targetChanged', ({ appName, toPackage }) => {
+      void stopWorkflow();
       overlayFocus.current = { active: true, packageName: null, pendingPackage: toPackage || null, mode: 'paused' };
       scrollGate.current.reset(); setOverlayMode('paused');
       gazeActive.current = false;
@@ -312,6 +343,7 @@ function App() {
       setOverlayStatus(`Switched to ${appName || 'another app'}; controls are paused until you approve that app in the overlay.`);
     });
     void listen('targetApproved', ({ appName, packageName }) => {
+      void stopWorkflow().then(() => { if (packageName && hasWorkflow(packageName)) return startWorkflow(packageName); });
       overlayFocus.current = { active: true, packageName: packageName || null, pendingPackage: null, mode: 'browsing' };
       scrollGate.current.reset(); setOverlayMode('browsing');
       setOverlayActive(true);
@@ -321,6 +353,7 @@ function App() {
       setOverlayStatus(`${appName || 'App'} approved. Browsing mode: look at top or bottom centre to scroll; return to centre before repeating.`);
     });
     void listen('targetDeclined', ({ appName }) => {
+      void stopWorkflow();
       overlayFocus.current = { active: true, packageName: null, pendingPackage: null, mode: 'paused' };
       scrollGate.current.reset(); setOverlayMode('paused');
       gazeActive.current = false;
@@ -330,6 +363,7 @@ function App() {
       setOverlayStatus(`${appName || 'App'} declined. The overlay remains paused.`);
     });
     void listen('targetUnverified', ({ reason }) => {
+      void stopWorkflow();
       overlayFocus.current = { active: true, packageName: null, pendingPackage: null, mode: 'paused' };
       scrollGate.current.reset(); setOverlayMode('paused');
       gazeActive.current = false;
@@ -356,12 +390,13 @@ function App() {
       scrollGate.current.reset(); picks.current = []; armedRef.current = null; setArmed(null); setLooking(null); setOverlayMode(mode);
     });
     void listen('sessionPaused', () => {
+      void stopWorkflow();
       overlayFocus.current = { active: true, packageName: null, pendingPackage: null, mode: 'paused' };
       scrollGate.current.reset(); gaze.stop(); setOverlayTarget(null); setOverlayPending(null); setOverlayMode('paused');
       setOverlayStatus('Session paused. Return to Glance to start a new session or stop it from the notification.');
     });
-    return () => { active = false; subscriptions.forEach((subscription) => subscription.remove()); };
-  }, [android, refreshOverlayPermissions, gaze.stop, updateHeadState]);
+    return () => { active = false; subscriptions.forEach((subscription) => subscription.remove()); void stopWorkflow(); };
+  }, [android, refreshOverlayPermissions, gaze.stop, updateHeadState, stopWorkflow, startWorkflow]);
   useEffect(() => {
     if (!native) return;
     let active = true; const subscriptions = [];
@@ -439,6 +474,14 @@ function App() {
     if (name === 'menu-back') { setTaskMenu(false); return; }
     if (name.startsWith('task:')) { await startTask(name.slice(5)); return; }
     const targetPackage = overlayFocus.current.packageName;
+    const wf = workflow.current;
+    if (overlayFocus.current.active && targetPackage && wf.session && wf.choices.includes(name)) {
+      try {
+        const result = await wf.session.select(name);
+        if (result?.status && result.status !== 'ok') setOverlayStatus(result.reason || `The choice was not sent (${result.status}).`);
+      } catch (error) { setOverlayStatus(`The choice was rejected: ${error.message}`); }
+      return;
+    }
     if (overlayFocus.current.active && targetPackage) {
       if (['controls', 'back', 'pause', 'close'].includes(name)) {
         try { await AndroidOverlay.select({ id: name, expectedPackage: targetPackage }); }
