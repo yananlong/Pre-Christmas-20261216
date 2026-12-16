@@ -76,11 +76,12 @@ export function findNodes(snapshot, criteria = {}) {
 }
 
 /**
- * Tile ids in the order the overlay draws them (two columns, row by row): the choices, then
- * Pause and Stop. Use with tileAt() to map a normalised gaze point to a tile.
+ * Tile ids in the order the overlay draws them (two columns, row by row): only the choices,
+ * so that no more than four tiles are ever on screen, or the single browsing 'controls' tile
+ * when there are none. Use with tileAt() to map a normalised gaze point to a tile.
  */
 export function tileIds(choices) {
-  return choices.length ? [...choices.map((choice) => choice.id), 'pause', 'stop'] : ['back', 'head', 'up', 'down', 'pause', 'stop'];
+  return choices.length ? choices.map((choice) => choice.id) : ['controls'];
 }
 
 /** Region of a two-column overlay grid under normalised screen coordinates (0..1). */

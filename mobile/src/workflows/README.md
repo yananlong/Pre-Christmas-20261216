@@ -80,9 +80,10 @@ ones, and discard the snapshot.
 `A-Z a-z 0-9 _ . : -`, unique case-insensitively, and not one of Glance's control ids (`back`,
 `head`, `up`, `down`, `pause`, `stop`, `approve`, `decline`, `ask`, `menu-back`, `practice`,
 `scroll_up`, `scroll_down`, or any `answer:` or `task:` prefix). `label` is trimmed to 60
-characters. The overlay shows the choices plus Pause and Stop. The user confirms by selecting a
+characters. The overlay shows only the choices (never more than four tiles) and pauses gaze scrolling
+while they are visible; Stop stays in the session notification. The user confirms by selecting a
 tile twice within eight seconds (two deliberate eye holds, or two taps). `clearChoices()`
-restores the generic controls. `tileIds(choices)` and `tileAt(x, y, ids)` give the draw order
+restores the browsing controls and gaze scrolling. `tileIds(choices)` and `tileAt(x, y, ids)` give the draw order
 and region lookup used for gaze.
 
 ### Events
