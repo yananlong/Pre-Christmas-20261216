@@ -1,4 +1,5 @@
 import { TripleBlinkDetector } from "./blinks";
+import { selectPreBlinkCell } from "./eyeSelection.js";
 import { playCellTone } from "./sound";
 import { PICK_SOUND_GATE_MS, playConfirm, startBuildUp, stopBuildUp } from "./pickSound";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -220,8 +221,8 @@ export function useGaze(opts: UseGazeOptions = {}) {
         if (!bl || now - bl.last > 400) {
           if (bl?.sounding && !bl.fired) stopBuildUp();
           // Use where you were looking ~250 ms before the lids started to close; they drift as they droop.
-          const h = quadHist.current.filter((e) => e.t <= now - 250);
-          bl = blink.current = { since: now, last: now, quad: (h.length ? h[h.length - 1].q : quadRef.current), fired: false };
+          const cell = selectPreBlinkCell(quadHist.current, now, quadRef.current);
+          bl = blink.current = { since: now, last: now, quad: cell, fired: false };
         }
         bl.last = now;
         const p = Math.min(1, (now - bl.since) / longBlinkMs.current);
