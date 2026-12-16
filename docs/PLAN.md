@@ -1,6 +1,7 @@
 # Glance — Build Plan
 
 > Hackathon prototype for legacy provider Agents hackathon. One polished, reliable happy path.
+> Owner/designer/reviewer: Claude (Opus). Implementers: Mistral Vibe workers via Orca.
 > If anything in this doc is unclear or contradicts the code, **ask the coordinator — do not guess.**
 
 ---
@@ -211,14 +212,14 @@ Fictional homeware store. Deliberately cluttered but **deterministic** (same pop
 | # | Ticket | Owner | Depends |
 |---|---|---|---|
 | T0 | Root scaffold: workspaces, `.env.example`, `shared/feelings.ts`, tokens.css, this doc | Coordinator | — |
-| T1 | Retailer site (§8) + local preview; Vercel deploy after user OK | TBD | T0 |
-| T2 | Server: bridge, SSE protocol, mock agent, tool-result, stop, screenshot proxy, tts, compose+validator+template | TBD | T0 |
-| T3 | Glance core: Vite app, fonts/tokens, gaze engine (WebGazer + EMA + mouse), `useDwell`, `<GazeTarget>`, calibration, debug overlay | TBD | T0 |
-| T4 | H API spike → `docs/SPIKE.md` (tool wait timeout test, live_view embeddability, screenshot fetch, Models API chat) | TBD | `.env` key |
-| T5 | Screens 2–6 + 8 + 10 from §5 | TBD; Feeling Map polish by Coordinator | T3 |
-| T6 | Agent view (screens 1/7/9) + cursor animation + narration + flow state machine wiring to SSE | TBD | T2, T3 |
+| T1 | Retailer site (§8) + local preview; Vercel deploy after user OK | Mistral | T0 |
+| T2 | Server: bridge, SSE protocol, mock agent, tool-result, stop, screenshot proxy, tts, compose+validator+template | Mistral | T0 |
+| T3 | Glance core: Vite app, fonts/tokens, gaze engine (WebGazer + EMA + mouse), `useDwell`, `<GazeTarget>`, calibration, debug overlay | Mistral | T0 |
+| T4 | H API spike → `docs/SPIKE.md` (tool wait timeout test, live_view embeddability, screenshot fetch, Models API chat) | Mistral | `.env` key |
+| T5 | Screens 2–6 + 8 + 10 from §5 | Mistral, Feeling Map polish by Coordinator | T3 |
+| T6 | Agent view (screens 1/7/9) + cursor animation + narration + flow state machine wiring to SSE | Mistral | T2, T3 |
 | T7 | Integration run vs real H + retailer on Vercel; fix list | Coordinator + checker | all |
-| QA | Checker worker per PR: typecheck, lint, build, run mock e2e, screenshots at 1440×900 | TBD | each |
+| QA | Checker worker per PR: typecheck, lint, build, run mock e2e, screenshots at 1440×900 | Mistral | each |
 
 ---
 
