@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { MODELS, PROVIDERS } from "../lib/llm.js";
+import { MODELS } from "../lib/llm.js";
 import { Icon, Switch } from "./ui.jsx";
 
 export function Settings({ s, update, onClose, onReplay }) {
@@ -20,18 +20,7 @@ export function Settings({ s, update, onClose, onReplay }) {
           <button className="icon-btn" onClick={onClose} aria-label="Close"><Icon name="close" /></button>
         </div>
 
-        <label className="field-label" htmlFor="s-prov">Model provider</label>
-        <select id="s-prov" className="select" value={d.provider || "hcompany"} onChange={set("provider")}>{PROVIDERS.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}</select>
-        <p className="muted">H Company is the agent. A Modal API key runs it when the H Company key is empty, and whenever Modal is selected here.</p>
-
-        <label className="field-label" htmlFor="s-h">H Company API key</label>
-        <input id="s-h" className="input" type="password" autoComplete="off" value={d.hKey} onChange={set("hKey")} placeholder="platform.hcompany.ai → API keys" />
-        {d.provider !== "modal" && <>
-          <label className="field-label" htmlFor="s-am">Agent model (runs the actions)</label>
-          <select id="s-am" className="select" value={d.agentModel} onChange={set("agentModel")}>{MODELS.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}</select>
-          <label className="field-label" htmlFor="s-sm">Suggestion model (proposes the 4 / 9 actions)</label>
-          <select id="s-sm" className="select" value={d.suggestModel} onChange={set("suggestModel")}>{MODELS.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}</select>
-        </>}
+        <p className="muted">A Modal API key replaces H Company for suggestions and agent runs. The H Company key is used only when the Modal key is empty.</p>
 
         <label className="field-label" htmlFor="s-mk">Modal API key</label>
         <input id="s-mk" className="input" type="password" autoComplete="off" value={d.modalKey || ""} onChange={set("modalKey")} placeholder="wk-….ws-… proxy token" />
@@ -39,6 +28,15 @@ export function Settings({ s, update, onClose, onReplay }) {
         <input id="s-mu" className="input" type="url" autoComplete="off" value={d.modalUrl || ""} onChange={set("modalUrl")} placeholder="https://your-model.us-west.modal.direct" />
         <label className="field-label" htmlFor="s-mm">Modal model name</label>
         <input id="s-mm" className="input" autoComplete="off" value={d.modalModel || ""} onChange={set("modalModel")} placeholder="model id from the Modal dashboard" />
+
+        <label className="field-label" htmlFor="s-h">H Company API key</label>
+        <input id="s-h" className="input" type="password" autoComplete="off" value={d.hKey} onChange={set("hKey")} placeholder="Used only when the Modal key is empty" />
+        {!String(d.modalKey || "").trim() && <>
+          <label className="field-label" htmlFor="s-am">Agent model (runs the actions)</label>
+          <select id="s-am" className="select" value={d.agentModel} onChange={set("agentModel")}>{MODELS.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}</select>
+          <label className="field-label" htmlFor="s-sm">Suggestion model (proposes the 4 / 9 actions)</label>
+          <select id="s-sm" className="select" value={d.suggestModel} onChange={set("suggestModel")}>{MODELS.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}</select>
+        </>}
         <label className="field-label" htmlFor="s-ms">Max agent steps</label>
         <input id="s-ms" className="input" type="number" min="3" max="60" value={d.maxSteps} onChange={set("maxSteps")} />
 

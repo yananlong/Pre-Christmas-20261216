@@ -1,6 +1,6 @@
 # Modal API key
 
-Glance's agent is H Company Holo by default. A [Modal](https://modal.com) Model API or Endpoint can run the same agent when you paste its API key.
+A [Modal](https://modal.com) Model API or Endpoint replaces H Company Holo when you paste its API key in Settings.
 
 The key is a [proxy token](https://modal.com/docs/guide/webhook-proxy-auth): the token id and secret joined with a period, `wk-….ws-…`. Modal sends it as `Authorization: Bearer`.
 
@@ -10,7 +10,7 @@ The key is a [proxy token](https://modal.com/docs/guide/webhook-proxy-auth): the
 | Endpoint URL | the Model API or Endpoint URL from the Modal dashboard, with or without `/v1` |
 | Model name | the model id from the dashboard's request example |
 
-H Company stays selected. If that key is empty and these three fields are filled in, suggestions and agent runs go to Modal. Choose **Model provider → Modal** when both keys are filled in and you want Modal to run the agent.
+Saving a Modal API key sends suggestions and agent runs to that endpoint instead of H Company, even if an H Company key is also saved. Clear the Modal key to use H Company again. The endpoint URL and model name are required with the key.
 
 The model needs vision (`image_url` screenshots) and tool calling (`tool_choice: "required"`). Requests also send `chat_template_kwargs` and, for suggestions, `structured_outputs`. A server that rejects those fields will not be able to suggest actions.
 

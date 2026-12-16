@@ -1,17 +1,11 @@
 // One chat-completions client for the agent.
-//   hcompany: H Company Models API (Holo). Default.
 //   modal:    a Modal Model API or Endpoint. The API key is the proxy token
-//             joined as `wk-….ws-…`. It supplements H Company: when the H key
-//             is empty and Modal is filled in, the agent runs on Modal.
+//             joined as `wk-….ws-…`. A saved Modal key replaces H Company.
+//   hcompany: H Company Models API (Holo), used only when the Modal key is empty.
 //             See docs/MODAL.md.
 import { API_URL as H_URL } from "./hcompany.js";
 
 export { MODELS, parseJson } from "./hcompany.js";
-
-export const PROVIDERS = [
-  { id: "hcompany", label: "H Company" },
-  { id: "modal", label: "Modal" },
-];
 
 /** `https://host` or `https://host/v1` → `https://host/v1/chat/completions`. HTTP and embedded credentials are rejected. */
 export function modalChatUrl(base) {
@@ -33,22 +27,21 @@ export function modalConfig(s) {
   return { url, key, model, ready: !!(url && key && model) };
 }
 
-/** Modal is the call target when it is selected, or when it is supplementing a missing H Company key. */
+/** A Modal API key replaces the H Company key. H Company runs only when this key is empty. */
 export function usesModal(s) {
-  if (s?.provider === "modal") return true;
-  return !String(s?.hKey || "").trim() && modalConfig(s).ready;
+  return !!String(s?.modalKey || "").trim();
 }
 
 /** Is there enough configuration to call the agent? */
 export function hasProvider(s) {
-  if (s?.provider === "modal") return modalConfig(s).ready;
-  return !!String(s?.hKey || "").trim() || modalConfig(s).ready;
+  if (usesModal(s)) return modalConfig(s).ready;
+  return !!String(s?.hKey || "").trim();
 }
 
 /** Message for the toast when there is not. */
 export function missingProviderMessage(s) {
-  if (s?.provider === "modal") return "Add your Modal API key, endpoint URL and model name in Settings to run agents.";
-  return "Add your H Company key in Settings, or a Modal API key, endpoint and model.";
+  if (usesModal(s) && !modalConfig(s).ready) return "Add the Modal endpoint URL and model name in Settings. The Modal API key replaces H Company.";
+  return "Add a Modal API key, endpoint URL and model name in Settings. That replaces the H Company key.";
 }
 
 /** "Holo" or "Modal", for the status lines. */
