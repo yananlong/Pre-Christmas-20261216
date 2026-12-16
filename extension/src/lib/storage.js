@@ -5,7 +5,11 @@ import { useEffect, useState, useCallback } from "react";
 const LOCAL = Object.values(import.meta.glob("./keys.local.js", { eager: true }))[0]?.default ?? {};
 
 export const DEFAULTS = {
+  provider: LOCAL.provider === "modal" ? "modal" : "legacy-provider",
   hKey: LOCAL.hKey || "",
+  modalKey: LOCAL.modalKey || "", // Modal proxy token, wk-….ws-…
+  modalUrl: LOCAL.modalUrl || "", // Modal Model API or Endpoint URL
+  modalModel: LOCAL.modalModel || "",
   mistralKey: LOCAL.mistralKey || "",
   agentModel: "legacy-model-1",
   suggestModel: "legacy-model-1",
@@ -27,7 +31,15 @@ const area = () => globalThis.chrome?.storage?.local;
 const migrate = (s) => {
   const o = s.voice === "gb_jane_neutral" ? { ...s, voice: DEFAULTS.voice } : s;
   // An empty saved key must not hide the built-in one.
-  return { ...o, hKey: o.hKey || DEFAULTS.hKey, mistralKey: o.mistralKey || DEFAULTS.mistralKey };
+  return {
+    ...o,
+    provider: o.provider === "modal" ? "modal" : "legacy-provider",
+    hKey: o.hKey || DEFAULTS.hKey,
+    mistralKey: o.mistralKey || DEFAULTS.mistralKey,
+    modalKey: o.modalKey || DEFAULTS.modalKey,
+    modalUrl: o.modalUrl || DEFAULTS.modalUrl,
+    modalModel: o.modalModel || DEFAULTS.modalModel,
+  };
 };
 
 export async function loadSettings() {

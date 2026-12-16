@@ -111,7 +111,10 @@ cd mobile/android
   the page before starting a task and the provider's data handling terms.
 - The provider API key is held in app memory for the current session and is
   sent to that provider in the request authorization header. It is not exposed
-  to the website in the separate browser view.
+  to the website in the separate browser view. A Modal API key is the same:
+  the proxy token (`wk-….ws-…`), an https endpoint URL and a model name. It
+  runs the agent when the legacy provider key is empty, and when Modal is selected.
+  The key is sent only to that https endpoint. OpenRouter is unchanged.
 - The browser agent's task state machine and action validation run in a local
   Rust/WASM module. JavaScript handles browser operations and provider network
   I/O; task inputs and model replies are still sent to the selected provider.
