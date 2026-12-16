@@ -15,6 +15,10 @@ import com.getcapacitor.annotation.ActivityCallback;
 import com.getcapacitor.annotation.CapacitorPlugin;
 
 import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.util.ArrayList;
+import java.util.List;
 
 /** Android bridge for the user-started cross-app overlay. */
 @CapacitorPlugin(name = "GlanceOverlay")
@@ -202,6 +206,73 @@ public final class GlanceOverlayPlugin extends Plugin {
             return;
         }
         call.resolve();
+    }
+
+    // Workflow capabilities. Every method acts only on the app the user approved in the active
+    // overlay session and resolves with { status, reason, ... } instead of rejecting on a policy
+    // refusal, so a workflow can react to a paused or switched app. Overlay state is main-thread
+    // owned, so each call hops to the main thread.
+
+    private void onMain(PluginCall call, Runnable work) {
+        android.app.Activity activity = getActivity();
+        if (activity == null) { call.reject("Glance is not visible."); return; }
+        activity.runOnUiThread(work);
+    }
+
+    @PluginMethod public void getForegroundSnapshot(PluginCall call) {
+        String expected = call.getString("expectedPackage");
+        onMain(call, () -> call.resolve(GlanceAccessibilityService.getForegroundSnapshot(expected)));
+    }
+
+    @PluginMethod public void performNodeAction(PluginCall call) {
+        String id = call.getString("id");
+        String action = call.getString("action");
+        if (id == null || action == null) { call.reject("A node id and action are required."); return; }
+        String expected = call.getString("expectedPackage");
+        onMain(call, () -> call.resolve(GlanceAccessibilityService.performNodeAction(id, action, expected)));
+    }
+
+    @PluginMethod public void scroll(PluginCall call) {
+        GlanceNativeActions.Effect effect = GlanceNativeActions.Effect.fromScrollDirection(call.getString("direction"));
+        if (effect == null) { call.reject("Scroll direction must be \"up\" or \"down\"."); return; }
+        String expected = call.getString("expectedPackage");
+        onMain(call, () -> call.resolve(GlanceAccessibilityService.performCoarseAction(effect, expected)));
+    }
+
+    @PluginMethod public void back(PluginCall call) {
+        String expected = call.getString("expectedPackage");
+        onMain(call, () -> call.resolve(GlanceAccessibilityService.performCoarseAction(GlanceNativeActions.Effect.BACK, expected)));
+    }
+
+    @PluginMethod public void setChoices(PluginCall call) {
+        JSArray values = call.getArray("choices");
+        if (values == null) { call.reject("A list of choices is required."); return; }
+        List<String> ids = new ArrayList<>(), labels = new ArrayList<>();
+        for (int i = 0; i < values.length(); i++) {
+            JSONObject item = values.optJSONObject(i);
+            Object id = item == null ? null : item.opt("id");
+            Object label = item == null ? null : item.opt("label");
+            if (!(id instanceof String) || !(label instanceof String)) { call.reject("Each choice needs a string id and label."); return; }
+            ids.add((String) id);
+            labels.add((String) label);
+        }
+        GlanceNodePolicy.ChoiceResult checked = GlanceNodePolicy.validateChoices(ids, labels);
+        if (checked.error != null) { call.reject(checked.error); return; }
+        String expected = call.getString("expectedPackage");
+        onMain(call, () -> call.resolve(applyChoices(checked.choices, expected)));
+    }
+
+    @PluginMethod public void clearChoices(PluginCall call) {
+        String expected = call.getString("expectedPackage");
+        onMain(call, () -> call.resolve(applyChoices(new ArrayList<GlanceNodePolicy.Choice>(), expected)));
+    }
+
+    private JSObject applyChoices(List<GlanceNodePolicy.Choice> choices, String expected) {
+        boolean shown = GlanceOverlayService.setWorkflowChoices(choices, expected);
+        JSObject out = GlanceAccessibilityService.result(shown ? GlanceNativeActions.Reason.NONE
+                : GlanceNativeActions.Reason.NOT_APPROVED, null, null);
+        out.put("count", shown ? choices.size() : 0);
+        return out;
     }
 
     private JSONArray getTiles(PluginCall call) {
