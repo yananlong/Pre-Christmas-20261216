@@ -9,5 +9,10 @@
 // exists, so they can't end up in the committed release zip either.
 export default {
   hKey: "", // H Company (Holo agents): platform.hcompany.ai → API keys
+  // Modal supplements H Company when hKey is empty. See extension/docs/MODAL.md.
+  // provider: "modal", // set this to prefer Modal even when hKey is filled in
+  // modalKey: "", // proxy token: wk-….ws-…
+  // modalUrl: "", // https://your-model.us-west.modal.direct
+  // modalModel: "",
   mistralKey: "", // Mistral (Voxtral voice and dictation): console.mistral.ai → API keys
 };
