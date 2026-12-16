@@ -1,6 +1,7 @@
 import { FaceLandmarkerResult, NormalizedLandmark, Matrix as MediaPipeMatrix } from "@mediapipe/tasks-vision";
 import * as tf from '@tensorflow/tfjs';
 import { Matrix } from 'ml-matrix';
+import { isEyeBlinkClosed } from '../../eyeSelection.js';
 
 import { Point, GazeResult } from "./types";
 import BlazeGaze from "./BlazeGaze";
@@ -375,7 +376,7 @@ export default class WebEyeTrack {
     let gaze_state: 'open' | 'closed' = 'open';
     const leftEAR = computeEAR(result.faceLandmarks[0], 'left');
     const rightEAR = computeEAR(result.faceLandmarks[0], 'right');
-    if ( leftEAR < 0.2 || rightEAR < 0.2) {
+    if (isEyeBlinkClosed(leftEAR, rightEAR)) {
       gaze_state = 'closed';
     }
     // gaze_state = 'closed';

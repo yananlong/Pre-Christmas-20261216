@@ -5,6 +5,7 @@ import { activeTab, ensureOverlay, isScriptable, toPage } from "../lib/page.js";
 import { suggestActions, presetsFor } from "../lib/suggest.js";
 import { pressKeys } from "../lib/game.js";
 import { runAgent } from "../lib/agent.js";
+import { agentLabel, hasProvider, missingProviderMessage, providerFor } from "../lib/llm.js";
 import { speak, stopSpeaking, record, listen, cue } from "../lib/voice.js";
 import { Field, Icon, Segmented, GridGlyph, DistanceMeter } from "./ui.jsx";
 import { flowFor } from "../lib/flows.js";
@@ -251,12 +252,13 @@ function Main({ s, update }) {
   const refreshActions = useCallback(async (force = false) => {
     const t = tabRef.current;
     if (!t || !isScriptable(t.url)) { setActions(presetsFor("", n)); setSuggest({ loading: false, source: "presets", error: null }); return; }
-    const key = `${n}|${pageKey(t.url)}`;
+    const who = hasProvider(sRef.current) ? providerFor(sRef.current, "suggestModel").name : "none";
+    const key = `${n}|${pageKey(t.url)}|${who}`;
     if (!force && cache.current.has(key)) { const c = cache.current.get(key); setActions(c.actions); setSuggest({ loading: false, source: c.source, error: c.error || null }); return; }
     if (inflight.current === key) return;
     inflight.current = key;
     setActions(presetsFor(t.url, n));
-    setSuggest({ loading: !!sRef.current.hKey, source: "presets", error: null });
+    setSuggest({ loading: hasProvider(sRef.current), source: "presets", error: null });
     try {
       const r = await suggestActions({ tab: t, n, settings: sRef.current });
       cache.current.set(key, r);
@@ -315,7 +317,7 @@ function Main({ s, update }) {
     if (runningRef.current) return;
     const t = await activeTab();
     if (!t || !isScriptable(t.url)) { setToast("Open a website first."); return; }
-    if (!sRef.current.hKey) { setToast("Add your legacy provider key in Settings to run agents."); setShowSettings(true); return; }
+    if (!hasProvider(sRef.current)) { setToast(missingProviderMessage(sRef.current)); setShowSettings(true); return; }
     const ctl = new AbortController(); abortRef.current = ctl;
     runningRef.current = true;
     const hasFlow = !!flowFor(action, t.url);
@@ -380,7 +382,7 @@ function Main({ s, update }) {
     if (modeRef.current === "off" || calibratingRef.current || runningRef.current || confirmRef.current) return;
     const cfg = sRef.current;
     if (!cfg.mistralKey) { setToast("Add a Mistral key in Settings to speak your task."); setShowSettings(true); return; }
-    if (!cfg.hKey) { setToast("Add your legacy provider key in Settings to run agents."); setShowSettings(true); return; }
+    if (!hasProvider(cfg)) { setToast(missingProviderMessage(cfg)); setShowSettings(true); return; }
     const pageMsg = (m) => toPage("voice", m);
     let h;
     try {
@@ -508,7 +510,7 @@ function Main({ s, update }) {
                 <div>
                   <h3>Actions</h3>
                   <div className="muted">
-                    {suggest.loading ? "Agent is reading the page…" : suggest.source === "agent" ? `Suggested by Agent for ${host(tab?.url)}` : pageOk ? `Presets for ${host(tab?.url)}` : "Open a website"}
+                    {suggest.loading ? `${agentLabel(s)} is reading the page…` : suggest.source === "agent" ? `Suggested by Agent for ${host(tab?.url)}` : suggest.source === "modal" ? `Suggested by Modal for ${host(tab?.url)}` : pageOk ? `Presets for ${host(tab?.url)}` : "Open a website"}
                   </div>
                 </div>
                 <div className="row" style={{ gap: 6 }}>
@@ -516,7 +518,7 @@ function Main({ s, update }) {
                     { value: 2, label: <><GridGlyph n={2} />4</>, title: "4 actions (2 × 2)" },
                     { value: 3, label: <><GridGlyph n={3} />9</>, title: "9 actions (3 × 3)" },
                   ]} />
-                  <button className="icon-btn" onClick={() => refreshActions(true)} disabled={suggest.loading || running} aria-label="Suggest again" title="Ask Agent again"><Icon name="refresh" /></button>
+                  <button className="icon-btn" onClick={() => refreshActions(true)} disabled={suggest.loading || running} aria-label="Suggest again" title={`Ask ${agentLabel(s)} again`}><Icon name="refresh" /></button>
                 </div>
               </div>
               <div className={`tiles g${s.grid}`}>
@@ -606,7 +608,7 @@ function RunCard({ run, confirmQ, onStop, onClose, gazeOn }) {
             </div>
           );
         })}
-        {running && !confirmQ && <div className="step doing"><span className="ic">…</span><div>{run.waiting ? `Rate limited, retrying in ${run.waiting}s` : "Agent is looking at the page…"}</div></div>}
+        {running && !confirmQ && <div className="step doing"><span className="ic">…</span><div>{run.waiting ? `Rate limited, retrying in ${run.waiting}s` : `${agentLabel(s)} is looking at the page…`}</div></div>}
       </div>
       {confirmQ && <Composer q={confirmQ} gazeOn={gazeOn} />}
       {running && gazeOn && !confirmQ && <p className="muted" style={{ marginTop: 8 }}>Long-blink twice to stop.</p>}

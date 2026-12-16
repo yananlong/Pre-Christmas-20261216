@@ -1,0 +1,9 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Glance</string>
+    <string name="title_activity_main">Glance</string>
+    <string name="package_name">org.glance.mobile</string>
+    <string name="custom_url_scheme">org.glance.mobile</string>
+    <string name="glance_accessibility_service_title">Glance app detection and gestures</string>
+    <string name="glance_accessibility_service_description">Glance uses window event package names to detect app changes and sends user-confirmed Back or scroll gestures. Events can be delayed or missed. It does not read screen text or capture screenshots.</string>
+</resources>

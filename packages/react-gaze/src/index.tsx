@@ -1,4 +1,7 @@
 import { TripleBlinkDetector } from "./blinks";
+import { selectPreBlinkCell } from "./eyeSelection.js";
+import { ReleaseBlinkDetector } from "./releaseBlink.js";
+import { openCamera } from "./cameraSession.js";
 import { playCellTone } from "./sound";
 import { PICK_SOUND_GATE_MS, playConfirm, startBuildUp, stopBuildUp } from "./pickSound";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -35,6 +38,8 @@ export interface CalibrationResult {
   errorPx: number;
   /** Per held-out check: where the dot was and where the tracker thought you looked (`gotPoint`). */
   perPoint: PointResult[];
+  /** Whether at least one validation point produced usable samples. */
+  accepted?: boolean;
 }
 export type DistanceStatus = "no-face" | "too-close" | "in-range" | "too-far";
 export interface DistanceInfo {
@@ -66,7 +71,7 @@ export interface SmoothingOptions {
 
 export interface UseGazeOptions {
   /** Called on every smoothed estimate (pixels, viewport coords). */
-  onGaze?: (p: { x: number; y: number; fx: number; fy: number }) => void;
+  onGaze?: (p: { x: number; y: number; fx: number; fy: number; head: [number, number, number] | null }) => void;
   smoothing?: SmoothingOptions;
   /** URL prefix that serves `web/model.json` (BlazeGaze weights). Default: page base URL. */
   modelBaseUrl?: string;
@@ -74,6 +79,8 @@ export interface UseGazeOptions {
   clickRefine?: boolean;
   /** Eyes closed this long (ms) counts as a select. Long enough that a natural blink never fires it. Default 400. */
   longBlinkMs?: number;
+  /** Wait until the eyes reopen after the hold before selecting. Default false. */
+  selectOnRelease?: boolean;
   /** Initial screen grid: 2 (four quadrants, default) or 3 (nine cells). Switch later with `setGrid`. */
   grid?: GridSize;
   /** Play a sound when a long blink selects a cell. Default true. */
@@ -85,7 +92,7 @@ export interface UseGazeOptions {
    */
   soundStyle?: "tones" | "pick";
   /** Fired on a long blink with the quadrant you were looking at just before closing your eyes. */
-  onSelect?: (q: Quadrant) => void;
+  onSelect?: (q: Quadrant, blinkStartedAt?: number) => void;
   /** Fired when three quick blinks are detected in a row (see `TripleBlinkDetector`). Only while calibrated. */
   onTripleBlink?: () => void;
   /** Fired when the eyes reopen after a short blink (one that did not reach `longBlinkMs`), with the cell you were
@@ -150,6 +157,8 @@ export function useGaze(opts: UseGazeOptions = {}) {
   const video = useRef<HTMLVideoElement | null>(null);
   const stream = useRef<MediaStream | null>(null);
   const alive = useRef(false);
+  const generation = useRef(0);
+  const starting = useRef(false);
   const cb = useRef(onGaze);
   cb.current = onGaze;
   const smoothOpts = useRef(smoothing);
@@ -167,11 +176,14 @@ export function useGaze(opts: UseGazeOptions = {}) {
   const soundOn = useRef(true); soundOn.current = opts.sound ?? true;
   const pickSounds = useRef(false); pickSounds.current = opts.soundStyle === "pick";
   const longBlinkMs = useRef(opts.longBlinkMs ?? 400); longBlinkMs.current = opts.longBlinkMs ?? 400;
+  const selectOnRelease = useRef(opts.selectOnRelease ?? false); selectOnRelease.current = opts.selectOnRelease ?? false;
   const [grid, setGridState] = useState<GridSize>(opts.grid ?? 2);
   const gridRef = useRef<GridSize>(grid);
   const quadRef = useRef<Quadrant | null>(null);
   const quadHist = useRef<{ t: number; q: Quadrant }[]>([]);
   const blink = useRef<{ since: number; last: number; quad: Quadrant | null; fired: boolean; sounding?: boolean } | null>(null);
+  const releaseBlink = useRef(new ReleaseBlinkDetector<Quadrant>());
+  const releaseSounding = useRef(false);
   const distEma = useRef(0);
   const calDist = useRef<number | null>(null);
   const distSamples = useRef<number[]>([]);
@@ -214,14 +226,35 @@ export function useGaze(opts: UseGazeOptions = {}) {
     } else if (triple.current.count) { triple.current.reset(); setBlinkCount(0); }
 
     // Long blink = select. Only counts when the face is visible and eyes are closed (not a lost face).
-    if (!calibrating.current && calibratedRef.current) {
+    if (!calibrating.current && calibratedRef.current && selectOnRelease.current) {
+      const cell = selectPreBlinkCell(quadHist.current, now, quadRef.current);
+      const result = releaseBlink.current.step(now, r.face, r.open, cell, longBlinkMs.current);
+      if (result.type === "hold") {
+        setBlinkProgress((v) => (Math.abs(v - result.progress) > 0.04 || result.progress === 1 ? result.progress : v));
+        if (soundOn.current && pickSounds.current && !releaseSounding.current && result.cell !== null && result.duration >= PICK_SOUND_GATE_MS) {
+          releaseSounding.current = true;
+          startBuildUp(result.thresholdMs - result.duration);
+        }
+      } else {
+        if (releaseSounding.current) stopBuildUp();
+        releaseSounding.current = false;
+        setBlinkProgress(0);
+        if (result.type === "select" && result.cell !== null) {
+          setSelected({ quadrant: result.cell, at: Date.now() });
+          if (soundOn.current) { if (pickSounds.current) playConfirm(); else playCellTone(result.cell); }
+          onSelect.current?.(result.cell, result.since);
+        } else if (result.type === "short" && result.cell !== null) {
+          onBlink.current?.(result.cell, result.duration);
+        }
+      }
+    } else if (!calibrating.current && calibratedRef.current) {
       if (r.face && !r.open) {
         let bl = blink.current;
         if (!bl || now - bl.last > 400) {
           if (bl?.sounding && !bl.fired) stopBuildUp();
           // Use where you were looking ~250 ms before the lids started to close; they drift as they droop.
-          const h = quadHist.current.filter((e) => e.t <= now - 250);
-          bl = blink.current = { since: now, last: now, quad: (h.length ? h[h.length - 1].q : quadRef.current), fired: false };
+          const cell = selectPreBlinkCell(quadHist.current, now, quadRef.current);
+          bl = blink.current = { since: now, last: now, quad: cell, fired: false };
         }
         bl.last = now;
         const p = Math.min(1, (now - bl.since) / longBlinkMs.current);
@@ -259,44 +292,55 @@ export function useGaze(opts: UseGazeOptions = {}) {
     quadHist.current.push({ t: now, q });
     while (quadHist.current.length && quadHist.current[0].t < now - 1500) quadHist.current.shift();
     if (q !== quadRef.current) { quadRef.current = q; setQuadrant(q); }
-    cb.current?.({ x: sx, y: sy, fx: sx / innerWidth, fy: sy / innerHeight });
+    cb.current?.({ x: sx, y: sy, fx: sx / innerWidth, fy: sy / innerHeight, head: r.head });
   }, []);
 
   const start = useCallback(async () => {
-    if (backend.current) return;
+    if (backend.current || starting.current) return;
+    starting.current = true;
+    const current = ++generation.current;
+    const isCurrent = () => generation.current === current;
     setStatus("loading"); setError(null);
     try {
       setProgress("camera");
-      const v = document.createElement("video");
-      v.muted = true; v.playsInline = true;
-      const s = await navigator.mediaDevices.getUserMedia({
-        video: { width: { ideal: 640 }, height: { ideal: 480 }, facingMode: "user" }, audio: false,
-      });
-      v.srcObject = s; await v.play();
-      video.current = v; stream.current = s;
+      const camera = await openCamera(navigator.mediaDevices, () => document.createElement("video"), isCurrent);
+      if (!camera) return;
+      if (!isCurrent()) { camera.stream.getTracks().forEach((track) => track.stop()); return; }
+      video.current = camera.video; stream.current = camera.stream;
 
       setProgress("model");
       const baseUrl = modelBaseUrl ?? new URL(".", document.baseURI).toString();
       const b = await createMainBackend(baseUrl);
+      if (!isCurrent()) { b.dispose(); return; }
       backend.current = b;
 
       alive.current = true;
       const loop = async () => {
-        if (!alive.current) return;
+        if (!alive.current || !isCurrent()) return;
         const vid = video.current;
-        if (vid && vid.readyState >= 2 && vid.videoWidth && !fitting.current) {
-          const r = await b.step(convertVideoFrameToImageData(vid), vid.currentTime);
-          if (r && alive.current) handle(r);
+        try {
+          if (vid && vid.readyState >= 2 && vid.videoWidth && !fitting.current) {
+            const r = await b.step(convertVideoFrameToImageData(vid), vid.currentTime);
+            if (r && alive.current && isCurrent()) handle(r);
+          }
+        } catch (e) {
+          if (isCurrent()) {
+            generation.current++; starting.current = false; calibrating.current = false; fitting.current = false;
+            stopInternal(); calibratedRef.current = false; setCalibrated(false);
+            setError(e as Error); setStatus("error");
+          }
+          return;
         }
-        if (alive.current) (vid as any)?.requestVideoFrameCallback ? (vid as any).requestVideoFrameCallback(loop) : requestAnimationFrame(loop);
+        if (alive.current && isCurrent()) (vid as any)?.requestVideoFrameCallback ? (vid as any).requestVideoFrameCallback(loop) : requestAnimationFrame(loop);
       };
       loop();
       setProgress("ready");
       setStatus("ready");
     } catch (e) {
+      if (!isCurrent()) return;
       stopInternal();
       setError(e as Error); setStatus("error");
-    }
+    } finally { if (isCurrent()) starting.current = false; }
   }, [handle, modelBaseUrl]);
 
   const stopInternal = () => {
@@ -308,8 +352,10 @@ export function useGaze(opts: UseGazeOptions = {}) {
 
   /** Wait until the face has been continuously visible for `ms`. */
   const waitForFace = useCallback(async (ms = 800, timeout = 30_000) => {
+    const current = generation.current;
     const t0 = performance.now(); let since = 0;
     while (performance.now() - t0 < timeout) {
+      if (generation.current !== current) return false;
       const r = raw.current;
       if (r && r.face && r.open && performance.now() - r.t < 500) { since ||= performance.now(); if (performance.now() - since >= ms) return true; }
       else since = 0;
@@ -318,16 +364,19 @@ export function useGaze(opts: UseGazeOptions = {}) {
     return false;
   }, []);
 
-  const captureAt = async (p: GazePoint, show: CalibrationShow, validate: boolean, info?: CalibrationInfo, ready?: Promise<unknown>) => {
+  const captureAt = async (p: GazePoint, show: CalibrationShow, validate: boolean, check: () => void, info?: CalibrationInfo, ready?: Promise<unknown>) => {
+    check();
     const b = backend.current!;
     show(p, validate ? "validate-settle" : "settle", info);
     await Promise.all([sleep(validate ? VALIDATE_SETTLE_MS : SETTLE_MS), ready]); // `ready`: the fit, overlapped with the first check
+    check();
     show(p, validate ? "validate-capture" : "capture", info);
     if (!validate) b.begin(p.x, p.y);
     const preds: [number, number][] = [];
     const t0 = performance.now(); let n = 0;
     while (true) {
       await sleep(40);
+      check();
       const r = raw.current; const el = performance.now() - t0;
       if (r && r.open && performance.now() - r.t < 300) {
         if (validate) preds.push([r.x, r.y]);
@@ -343,15 +392,18 @@ export function useGaze(opts: UseGazeOptions = {}) {
   };
 
   /** Follow the dot along a line, labelling every frame with where the dot was LAG_MS ago. */
-  const traceLine = async (s: Extract<PlanStep, { kind: "path" }>, show: CalibrationShow, info: CalibrationInfo) => {
+  const traceLine = async (s: Extract<PlanStep, { kind: "path" }>, show: CalibrationShow, info: CalibrationInfo, check: () => void) => {
+    check();
     const b = backend.current!;
     show(s.from, "settle", info);
     await sleep(LEAD_MS);
+    check();
     show(s.from, "trace", { ...info, to: s.to, ms: s.ms });
     const t0 = performance.now();
     b.beginStream((now) => laggedTarget(s, now - t0, LAG_MS));
     while (performance.now() - t0 < s.ms + LAG_MS) {
       await sleep(40);
+      check();
       const r = raw.current;
       if (r && r.open && r.distance > 0 && performance.now() - r.t < 300) distSamples.current.push(r.distance);
     }
@@ -366,6 +418,11 @@ export function useGaze(opts: UseGazeOptions = {}) {
     async (show: CalibrationShow): Promise<CalibrationResult> => {
       const b = backend.current;
       if (!b) throw new Error("Call start() before calibrate()");
+      if (calibrating.current) throw new Error("Calibration is already in progress");
+      const current = generation.current;
+      const check = () => {
+        if (generation.current !== current || backend.current !== b) throw new DOMException("Calibration cancelled", "AbortError");
+      };
       calibrating.current = true;
       try {
         b.reset(); calibratedRef.current = false; setCalibrated(false);
@@ -373,14 +430,16 @@ export function useGaze(opts: UseGazeOptions = {}) {
         const steps = CALIBRATION_PLAN.length;
         let at: GazePoint | null = null;
         for (let i = 0; i < steps; i++) {
+          check();
           const st = CALIBRATION_PLAN[i], info = { step: i, steps };
           const a = stepStart(st);
           if (at && Math.hypot(at.x - a.x, at.y - a.y) > 1e-6) {
             show(at, "travel", { ...info, to: a, ms: HOP_MS });
             await sleep(HOP_MS);
+            check();
           }
-          if (st.kind === "point") await captureAt(st.at, show, false, info);
-          else await traceLine(st, show, info);
+          if (st.kind === "point") await captureAt(st.at, show, false, check, info);
+          else await traceLine(st, show, info, check);
           at = stepEnd(st);
         }
         // Fit while the first check dot is already on screen, so there is no "Fitting…" dead time.
@@ -388,12 +447,17 @@ export function useGaze(opts: UseGazeOptions = {}) {
         fitting.current = true;
         const t0 = performance.now();
         const fitP = new Promise<{ targets: number; samples: number }>((res, rej) => {
-          setTimeout(() => b.fit().then(res, rej).finally(() => { fitting.current = false; }), 50); // let the dot paint first
+          setTimeout(() => {
+            try { check(); } catch (error) { rej(error); return; }
+            b.fit().then(res, rej).finally(() => { if (generation.current === current) fitting.current = false; });
+          }, 50); // let the dot paint first
         });
+        void fitP.catch(() => {}); // cancellation can finish the capture before the fit settles
         filter.current.reset();
         const preds: [number, number][][] = [];
-        for (const [i, p] of VALIDATION_POINTS.entries()) preds.push(await captureAt(p, show, true, { step: steps, steps }, i === 0 ? fitP : undefined));
+        for (const [i, p] of VALIDATION_POINTS.entries()) preds.push(await captureAt(p, show, true, check, { step: steps, steps }, i === 0 ? fitP : undefined));
         const fit = await fitP;
+        check();
         console.debug(`[react-gaze] fit: ${fit.samples} frames, ${Math.round(performance.now() - t0)} ms (incl. first check dot)`);
         show(null, "fitting", { step: steps, steps });
         const sc = scoreValidation(VALIDATION_POINTS, preds, innerWidth, innerHeight);
@@ -403,9 +467,9 @@ export function useGaze(opts: UseGazeOptions = {}) {
         quadRef.current = null; quadHist.current = [];
         calibratedRef.current = accepted; setCalibrated(accepted);
         setStatus(accepted ? "tracking" : "ready");
-        return { hits, total: perPoint.length, quality, samples: fit.samples, errorPx, perPoint };
+        return { hits, total: perPoint.length, quality, samples: fit.samples, errorPx, perPoint, accepted };
       } finally {
-        calibrating.current = false; show(null, "fitting");
+        if (generation.current === current) { calibrating.current = false; show(null, "fitting"); }
       }
     }, []);
 
@@ -419,13 +483,16 @@ export function useGaze(opts: UseGazeOptions = {}) {
   const setGrid = useCallback((g: GridSize) => {
     gridRef.current = g; setGridState(g);
     quadRef.current = null; quadHist.current = []; blink.current = null;
+    releaseBlink.current.reset(); releaseSounding.current = false; stopBuildUp();
     setQuadrant(null); setBlinkProgress(0); setSelected(null);
   }, []);
 
   const stop = useCallback(() => {
+    generation.current++; starting.current = false; calibrating.current = false; fitting.current = false;
     stopInternal();
     setStatus("idle"); setGaze(null); setCalibrated(false); calibratedRef.current = false; raw.current = null;
     setQuadrant(null); quadRef.current = null; blink.current = null; setBlinkProgress(0); setSelected(null);
+    releaseBlink.current.reset(); releaseSounding.current = false; stopBuildUp();
     calDist.current = null; distEma.current = 0; setDistance({ status: "no-face", cm: 0, ref: DEFAULT_DISTANCE_CM, ratio: 0 });
     setFace({ found: false, distance: 0 });
   }, []);
@@ -567,27 +634,39 @@ function ResultMap({ result, live }: { result: CalibrationResult; live: GazePoin
  * screen that shows where the tracker thinks you are looking. Renders nothing until `active`.
  */
 export function GazeCalibration({
-  gaze, active, onDone,
-}: { gaze: Pick<ReturnType<typeof useGaze>, "calibrate" | "face" | "waitForFace"> & Partial<Pick<ReturnType<typeof useGaze>, "gaze">>; active: boolean; onDone?: (r: CalibrationResult | null) => void }) {
+  gaze, active, onDone, autoStart = false, onCancel, phone = false,
+}: { gaze: Pick<ReturnType<typeof useGaze>, "calibrate" | "face" | "waitForFace"> & Partial<Pick<ReturnType<typeof useGaze>, "gaze">>; active: boolean; onDone?: (r: CalibrationResult | null) => void; autoStart?: boolean; onCancel?: () => void; phone?: boolean }) {
   const [step, setStep] = useState<Step>("intro");
   const [target, setTarget] = useState<{ t: GazePoint | null; phase: CalibrationPhase; info?: CalibrationInfo }>({ t: null, phase: "settle" });
   const [result, setResult] = useState<CalibrationResult | null>(null);
   const [err, setErr] = useState("");
   const [n, setN] = useState(0);
   const live = useRef(true);
+  const runId = useRef(0);
+  const runRef = useRef<() => void>(() => {});
   useEffect(() => { live.current = true; return () => { live.current = false; }; }, []);
-  useEffect(() => { if (active) { setStep("intro"); setResult(null); setErr(""); } }, [active]);
+  useEffect(() => {
+    if (!active) return;
+    setStep("intro"); setResult(null); setErr("");
+    const timer = autoStart ? setTimeout(() => runRef.current(), 0) : null;
+    return () => { runId.current++; if (timer !== null) clearTimeout(timer); };
+  }, [active, autoStart]);
 
   const run = async () => {
+    const id = ++runId.current;
     setErr("");
     setStep("running");
-    if (!(await gaze.waitForFace())) { setErr("I can't see your face — check the camera and lighting."); setStep("intro"); return; }
+    const faceReady = await gaze.waitForFace(800, phone ? 10_000 : 30_000);
+    if (!live.current || id !== runId.current) return;
+    if (!faceReady) { setErr("I can't see your face — check the camera and lighting."); setStep("intro"); return; }
     try {
-      const r = await gaze.calibrate((t, phase, info) => { if (!live.current) return; setTarget({ t, phase, info }); setN((x) => x + 1); });
-      if (!live.current) return;
+      const r = await gaze.calibrate((t, phase, info) => { if (!live.current || id !== runId.current) return; setTarget({ t, phase, info }); setN((x) => x + 1); });
+      if (!live.current || id !== runId.current) return;
       setResult(r); setStep("result");
-    } catch (e) { setErr((e as Error).message); setStep("intro"); }
+    } catch (e) { if (live.current && id === runId.current) { setErr((e as Error).message); setStep("intro"); } }
   };
+  runRef.current = () => { void run(); };
+  const cancel = () => { runId.current++; if (onCancel) onCancel(); else onDone?.(null); };
 
   if (!active) return null;
   const dist = gaze.face.distance;
@@ -595,11 +674,11 @@ export function GazeCalibration({
   if (step === "intro") {
     const tips = [
       [gaze.face.found, gaze.face.found ? "Face detected" : "No face detected — look at the camera"],
-      [dist > 80 && dist < 125, dist ? `Distance about ${Math.round(dist)} cm ${dist <= 80 ? "— move back, about 1 m is best" : dist >= 125 ? "— move a little closer" : "(good, about 1 m)"}` : "Distance: waiting for face (sit about 1 m away)"],
+      ...(!phone ? [[dist > 80 && dist < 125, dist ? `Distance about ${Math.round(dist)} cm ${dist <= 80 ? "— move back, about 1 m is best" : dist >= 125 ? "— move a little closer" : "(good, about 1 m)"}` : "Distance: waiting for face (sit about 1 m away)"] as const] : []),
     ] as const;
     return (
-      <div style={overlay} role="dialog" aria-label="Eye tracking calibration">
-        <div style={{ maxWidth: 560, margin: "10vh auto", padding: 24 }}>
+      <div style={{ ...overlay, overflowY: "auto" }} role="dialog" aria-label="Eye tracking calibration">
+        <div style={{ maxWidth: 560, margin: phone ? "12px auto" : "10vh auto", padding: 24 }}>
           <h2 style={{ marginTop: 0 }}>Calibrate eye tracking</h2>
           <ul style={{ paddingLeft: 20 }}>
             <li>Sit comfortably with your face centred and keep your head fairly still.</li>
@@ -611,7 +690,7 @@ export function GazeCalibration({
           {err && <p style={{ color: "#fca5a5" }}>{err}</p>}
           <p style={{ marginTop: 24 }}>
             <button style={{ ...btn, background: "#2563eb", borderColor: "#2563eb" }} onClick={run}>Start</button>
-            <button style={btn} onClick={() => onDone?.(null)}>Cancel</button>
+            <button style={btn} onClick={cancel}>Cancel</button>
           </p>
         </div>
       </div>
@@ -620,11 +699,12 @@ export function GazeCalibration({
   if (step === "result" && result) {
     const color = { good: "#86efac", ok: "#fcd34d", poor: "#fca5a5" }[result.quality];
     const liveGaze = gaze.gaze ?? null;
+    const usable = result.accepted ?? result.perPoint.some((point) => point.gotPoint !== null);
     return (
-      <div style={{ ...overlay, background: "rgba(15,23,42,.9)" }} role="dialog" aria-label="Calibration result">
+      <div style={{ ...overlay, background: "rgba(15,23,42,.9)", overflowY: "auto" }} role="dialog" aria-label="Calibration result">
         <style>{CSS}</style>
         <ResultMap result={result} live={liveGaze} />
-        <div style={{ position: "relative", maxWidth: 520, margin: "14vh auto 0", padding: 24, background: "rgba(15,23,42,.88)", borderRadius: 16, boxShadow: "0 8px 40px rgba(0,0,0,.45)" }}>
+        <div style={{ position: "relative", maxWidth: 520, margin: phone ? "16px auto" : "14vh auto 0", padding: 24, background: "rgba(15,23,42,.88)", borderRadius: 16, boxShadow: "0 8px 40px rgba(0,0,0,.45)" }}>
           <h2 style={{ marginTop: 0 }}>Calibration {result.quality === "poor" ? "needs another go" : "done"}</h2>
           <p style={{ color }}>
             Picked the right quadrant {result.hits} of {result.total} times — <b>{result.quality}</b>
@@ -633,10 +713,11 @@ export function GazeCalibration({
           <p style={{ fontSize: 14, opacity: 0.85, marginBottom: 6 }}>
             <span style={{ color: SKY }}>○</span> where the check dot was · <span style={{ color: GREEN }}>●</span> where the tracker thought you looked · <span style={{ color: "#facc15" }}>●</span> <b>your gaze right now</b> — look around to try it.
           </p>
-          <p style={{ fontSize: 14, opacity: 0.85, marginTop: 0 }}>Keep this distance while you use it: the bar at the top shows when you drift.</p>
+          <p style={{ fontSize: 14, opacity: 0.85, marginTop: 0 }}>Keep a similar position and distance while you use Glance.</p>
           {result.quality === "poor" && <p>Try again with your head still, more even lighting, and no glare on your glasses.</p>}
+          {!usable && <p role="alert">No usable eye data was found. Please recalibrate before continuing.</p>}
           <p style={{ marginBottom: 0 }}>
-            <button style={{ ...btn, background: "#2563eb", borderColor: "#2563eb" }} onClick={() => onDone?.(result)}>{result.quality === "poor" ? "Use anyway" : "Done"}</button>
+            <button style={{ ...btn, background: "#2563eb", borderColor: "#2563eb", opacity: usable ? 1 : .5 }} disabled={!usable} onClick={() => onDone?.(result)}>{result.quality === "poor" ? "Use anyway" : "Done"}</button>
             <button style={btn} onClick={run}>Recalibrate</button>
           </p>
         </div>
@@ -651,6 +732,7 @@ export function GazeCalibration({
   return (
     <div style={overlay} role="dialog" aria-label="Eye tracking calibration in progress">
       <style>{CSS}</style>
+      {onCancel && <button style={{ ...btn, position: "absolute", right: 8, top: 8, zIndex: 2 }} onClick={cancel}>Cancel</button>}
       {!validating && phase !== "fitting" && <Route plan={CALIBRATION_PLAN} step={info?.step ?? 0} drawing={phase === "trace"} />}
       {/* Corner / point stops: faint until reached, green once done. */}
       {!validating && phase !== "fitting" && CALIBRATION_PLAN.map((s, i) => s.kind === "point" && (
