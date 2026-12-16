@@ -1,7 +1,6 @@
 # Glance — Build Plan
 
 > Hackathon prototype for H Company Agents hackathon. One polished, reliable happy path.
-> Owner/designer/reviewer: Claude (Opus). Implementers: Mistral Vibe workers via Orca.
 > If anything in this doc is unclear or contradicts the code, **ask the coordinator — do not guess.**
 
 ---
