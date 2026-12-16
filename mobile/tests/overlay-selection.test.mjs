@@ -36,6 +36,19 @@ test('disabled modes, lost tracking and stale frame gaps prevent scrolling', () 
   assert.equal(scroll.step(1500, .5, .05, true), null); // neutral required again
 });
 
+test('returning to neutral cannot bypass the scroll cooldown', () => {
+  const scroll = new GazeScroll();
+  scroll.step(0, .5, .5, true);
+  scroll.step(100, .5, .05, true);
+  scroll.step(400, .5, .05, true);
+  assert.equal(scroll.step(600, .5, .05, true), 'up');
+  scroll.step(610, .5, .5, true);
+  scroll.step(620, .5, .95, true);
+  scroll.step(920, .5, .95, true);
+  assert.equal(scroll.step(1120, .5, .95, true), null);
+  assert.equal(scroll.step(1400, .5, .95, true), 'down');
+});
+
 test('confirmation requires the same pre-blink target twice within eight seconds', () => {
   const id = preBlinkAction([{ t: 100, id: 'back' }, { t: 350, id: 'head' }], 500);
   assert.equal(id, 'back');
