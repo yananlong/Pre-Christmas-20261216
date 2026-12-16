@@ -13,10 +13,18 @@
 | Left wink | Open focused restaurant or meal details | No action |
 | Right wink | Open basket | Open basket from meal details; otherwise no action |
 | Long blink | Select focused restaurant / meal | Select highlighted option or confirm action |
-| Head tilt | Go back one stage | Go back one stage |
+| Head tilt (when enabled) or toolbar Back (either mode) | Go back one stage | Go back one stage |
 | Natural blink | Ignore | Ignore |
 
-Keep the same interaction grammar as Instagram: gaze navigates, long blink selects, left wink opens the focused item's details, right wink opens an action panel, and head tilt goes back. Double blink is a context-specific quick positive action: on Instagram it likes, on Deliveroo it adds a meal to the basket. Display this difference in the mode hint. Never use double blink to place an order.
+Keep the same interaction grammar as Instagram: gaze navigates, long blink selects, left wink opens the focused item's details, right wink opens an action panel, and head tilt goes back when Head motion is on. Toolbar Back performs the same context-specific action in either mode. Double blink is a context-specific quick positive action: on Instagram it likes, on Deliveroo it adds a meal to the basket. Display this difference in the mode hint. Never use double blink to place an order.
+
+### Persistent controls and Head motion switch
+
+Show a user-facing **Head motion: On / Off** switch and a context-aware **Back** control in a fixed Glance toolbar reserved outside the Deliveroo content area. Keep the toolbar visible above every screen and overlay, including meal options, meal review, basket editing and checkout review. It must remain reachable without replacing, covering or borrowing a restaurant, meal, option or basket-item tile. Disable Back visibly when there is no prior stage; keep the Head motion switch available.
+
+To use either toolbar control, gaze at it until its focus is stable, which latches the target before eye closure. Then hold either eye closed for 700 ms and reopen it to confirm; releasing sooner cancels. Both eyes do not need to close together, and the other eye is never required. Show a hold-progress cue. While a toolbar control has exclusive focus, consume this targeted closure only when the 700 ms threshold is reached and the eye reopens; suppress wink, double-blink, long-blink and other underlying actions. A shorter natural blink has no effect. Outside toolbar focus, keep the existing gesture mappings. Show focus and confirmation feedback.
+
+The Head motion switch changes only whether head tilt is an active input; switching it does not navigate or change the current mode. Gaze and blink controls stay available when it is off. Turning it back on may require neutral-head calibration; suppress tilt actions until calibration completes. Toolbar Back always matches the head-tilt result for the current screen or overlay.
 
 ## 2. Master decision tree
 
@@ -36,8 +44,9 @@ graph TD
  G -->|Double blink| J[Quick-add meal tree]
  J --> G
  G -->|Right wink| F
- G -->|Head tilt| A
- I -->|Head tilt| G
+ G -->|Head tilt (when enabled) or toolbar Back (either mode)| A
+ G -->|Gaze-focus Head motion switch + deliberate 700 ms single-eye hold| M[Toggle Head motion; preserve current screen]
+ I -->|Head tilt (when enabled) or toolbar Back (either mode)| G
  F --> K[Basket review tree]
 ```
 
@@ -53,7 +62,7 @@ graph TD
  E --> B
  C -->|Left wink or long blink| F[Open highlighted restaurant]
  C -->|Right wink| G[Open basket]
- C -->|Head tilt| H[Return to previous screen if available]
+ C -->|Head tilt (when enabled) or toolbar Back (either mode)| H[Return to previous screen if available]
  F --> I[Focus first available menu item]
 ```
 
@@ -69,7 +78,7 @@ graph TD
  B -->|Left wink or long blink| E[Open meal details]
  B -->|Double blink| F{Meal available and no required choices?}
  B -->|Right wink| G[Open basket]
- B -->|Head tilt| H[Return to restaurant list]
+ B -->|Head tilt (when enabled) or toolbar Back (either mode)| H[Return to restaurant list]
  C --> I[Scroll and highlight focused meal]
  D --> I
  I --> A
@@ -102,8 +111,8 @@ graph TD
  K -->|Yes| L[Show success and return to menu]
  K -->|No or unknown| F
  I --> M[Return to menu without adding]
- C -->|Head tilt| N[Previous option group or menu]
- F -->|Head tilt| N
+ C -->|Head tilt (when enabled) or toolbar Back (either mode)| N[Previous option group or menu]
+ F -->|Head tilt (when enabled) or toolbar Back (either mode)| N
 ```
 
 ### Example option overlay (illustrative only)
@@ -112,7 +121,7 @@ graph TD
 | --- | --- |
 | Other available size | More options |
 
-Display actual available choices, labels and surcharges from the restaurant; never invent options. Render up to four choices per page. If fewer exist, show fewer. Gaze highlights an option; long blink selects it. Head tilt returns to the preceding group or closes the meal details. Required multi-select groups must enforce the displayed minimum and maximum. Optional extras default to none unless the site requires a selection.
+Display actual available choices, labels and surcharges from the restaurant; never invent options. Render up to four choices per page. If fewer exist, show fewer. Gaze highlights an option; long blink selects it. With Head motion on, head tilt returns to the preceding group or closes the meal details; toolbar Back does so in either mode. Required multi-select groups must enforce the displayed minimum and maximum. Optional extras default to none unless the site requires a selection.
 
 ### Meal review overlay
 
@@ -130,7 +139,7 @@ Quick-add is permitted only when the item is unambiguous and all required option
 graph TD
  A[Open basket] --> B{Basket empty?}
  B -->|Yes| C[Show empty basket]
- C -->|Head tilt| D[Return to previous screen]
+ C -->|Head tilt (when enabled) or toolbar Back (either mode)| D[Return to previous screen]
  B -->|No| E[Show items, quantities and available total]
  E --> F[Review items]
  E --> G[Edit focused item]
@@ -138,17 +147,17 @@ graph TD
  E --> I[Continue browsing]
  F -->|Look up or down| J[Scroll and highlight basket item]
  J --> F
- F -->|Head tilt| E
+ F -->|Head tilt (when enabled) or toolbar Back (either mode)| E
  G --> K[Increase / decrease / remove]
  K --> L[Preview and confirm change]
  L -->|Long blink on Confirm| M[Apply and verify change]
- L -->|Back or head tilt| G
+ L -->|Head tilt (when enabled) or toolbar Back (either mode)| G
  M --> E
  H --> N[Review address, delivery estimate, fees and final total]
  N --> O[Demo complete - no paid order placed]
- N -->|Head tilt| E
+ N -->|Head tilt (when enabled) or toolbar Back (either mode)| E
  I --> D
- E -->|Head tilt| D
+ E -->|Head tilt (when enabled) or toolbar Back (either mode)| D
 ```
 
 ### Basket overlay
@@ -169,24 +178,25 @@ Show the actual restaurant, selected items and options, delivery address, fees, 
 stateDiagram-v2
  [*] --> Restaurants
  Restaurants --> Menu: Select restaurant
- Menu --> Restaurants: Head tilt
+ Menu --> Restaurants: Head tilt when enabled / toolbar Back either mode
  Menu --> MealDetails: Select meal / required options
  MealDetails --> MealDetails: Choose options / back one group
- MealDetails --> Menu: Head tilt at root / verified add / cancel
+ MealDetails --> Menu: Head tilt when enabled / toolbar Back either mode at root / verified add / cancel
  Menu --> Menu: Scroll / verified quick-add
  Restaurants --> Basket: Right wink
  Menu --> Basket: Right wink
  MealDetails --> Basket: Right wink
- Basket --> PriorScreen: Head tilt / continue browsing
+ Basket --> PriorScreen: Head tilt when enabled / toolbar Back either mode / continue browsing
  Basket --> BasketItems: Review items
- BasketItems --> Basket: Head tilt
+ BasketItems --> Basket: Head tilt when enabled / toolbar Back either mode
  Basket --> EditItem: Edit focused item
- EditItem --> Basket: Verified change / head tilt at root
+ EditItem --> Basket: Verified change / head tilt when enabled or toolbar Back either mode at root
  Basket --> CheckoutReview: Review checkout
- CheckoutReview --> Basket: Head tilt
+ CheckoutReview --> Basket: Head tilt when enabled / toolbar Back either mode
+ note right of Restaurants: Persistent toolbar keeps Head motion On/Off and context-aware Back reachable in every state. Toggling preserves the current state; Back works in either head-motion mode.
 ```
 
-**Implementation contract:** one active mode at a time. Preserve restaurant, meal focus, scroll position and previous screen in a navigation stack. While an overlay is open, suppress underlying scrolling and quick-add. Back closes the topmost overlay or returns to the previous state; require head to return to neutral before repeating. Lock gestures during actions; revalidate live UI state before changing the basket. Never report success unless the UI confirms it.
+**Implementation contract:** one active mode at a time. Preserve restaurant, meal focus, scroll position and previous screen in a navigation stack. While an overlay is open, suppress underlying scrolling and quick-add. Head tilt when enabled, or toolbar Back in either mode, closes the topmost overlay or returns to the previous state; require release before repeating, and require neutral head position only when Head motion is on. Lock gestures during actions; revalidate live UI state before changing the basket. Never report success unless the UI confirms it.
 
 ## 8. Gesture detection guardrails
 
@@ -197,11 +207,12 @@ Use the same starting values as `INSTAGRAM_WORKFLOW.md`; tune to the demo user, 
 | Gaze scroll / focus | Hold for 500 ms |
 | Double blink | Two deliberate blinks within 600 ms |
 | Wink | One eye held closed for 350 ms |
-| Long blink | Both eyes held closed for 700 ms |
-| Head tilt | 20 degrees from calibrated neutral for 500 ms |
+| Long blink | Either eye held closed for at least 700 ms; deliberate, then release |
+| Head tilt (only when enabled) | 20 degrees from calibrated neutral for 500 ms |
+| Toolbar Back / Head motion switch | Stable pre-blink gaze, hold either eye closed for 700 ms, then release to confirm; earlier release cancels |
 | Action cooldown | 800 ms |
 
-Ignore natural blinks and low-confidence tracking. Classify wink, double blink and long blink mutually exclusively. Require release or neutral gaze before repeating. Show visible focus and mode-specific gesture hints at all times.
+Ignore natural blinks and low-confidence tracking. Classify a deliberate one-eye closure of 350–699 ms as a wink and one reaching 700 ms as a long blink. Buffer the sequence as needed to distinguish a double blink; each sequence dispatches exactly one class and one action. A focused toolbar control exclusively consumes its targeted closure only after 700 ms and on release; an earlier release cancels, and no wink, double blink or long-blink action is also dispatched. Require release or neutral gaze before repeating. Show visible focus and mode-specific gesture hints at all times. Natural blinks shorter than the thresholds must not produce actions.
 
 ## 9. Acceptance tests / live demo
 
@@ -211,9 +222,12 @@ Ignore natural blinks and low-confidence tracking. Classify wink, double blink a
 - [ ] Open a second meal with required options; choose an option using gaze and long blink.
 - [ ] Verify the selected modifiers and price, then add the configured meal.
 - [ ] Right wink to open basket; verify correct items, quantities and total.
-- [ ] Head tilt to return to the menu; verify the original scroll position and meal focus are restored.
+- [ ] Use head tilt (when enabled) or toolbar Back (either mode) to return to the menu; verify the original scroll position and meal focus are restored.
+- [ ] Turn Head motion off with a deliberate 700 ms one-eye hold and release on the toolbar; verify the screen and mode do not change and gaze/blink navigation remains available.
+- [ ] With Head motion off, use toolbar Back from meal options, meal review, basket and checkout review; verify each returns to the same stage as head tilt. Confirm toolbar Back also remains available when Head motion is on.
+- [ ] Turn Head motion back on with a deliberate 700 ms one-eye hold and release; complete neutral calibration before using tilt again.
 - [ ] Open basket again and reach checkout review without submitting a paid order.
-- [ ] Verify natural blinks, sustained head tilt and ambiguous focus do not trigger accidental actions.
+- [ ] Verify natural blinks and sustained head tilt (when enabled) do not trigger accidental actions; toolbar confirmations do not also trigger wink or double-blink actions.
 
 **Recommended two-hour demo:** preselect one restaurant with one simple meal and one configurable meal. Demonstrate menu scrolling → quick-add → customisation → basket review → checkout review. If time is tight, prioritise a simple meal and basket review; quantity editing and advanced option groups are secondary.
 
