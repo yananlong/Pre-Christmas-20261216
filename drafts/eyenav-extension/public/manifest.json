@@ -1,0 +1,28 @@
+{
+  "manifest_version": 3,
+  "name": "Wink Wink, Nudge Nudge",
+  "version": "0.1.0",
+  "description": "The Wink Wink, Nudge Nudge answer board over any website. Look to highlight, click (long blink) to choose, double-click (double blink) for commands.",
+  "permissions": ["activeTab", "tabs"],
+  "background": { "service_worker": "background.js" },
+  "action": { "default_title": "Show or hide the Wink Wink, Nudge Nudge board (Alt+G)" },
+  "commands": {
+    "toggle-eyenav": {
+      "suggested_key": { "default": "Alt+G" },
+      "description": "Show or hide the Wink Wink, Nudge Nudge board"
+    }
+  },
+  "content_scripts": [
+    {
+      "matches": ["<all_urls>"],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }
+  ],
+  "web_accessible_resources": [
+    {
+      "resources": ["web/*"],
+      "matches": ["<all_urls>"]
+    }
+  ]
+}

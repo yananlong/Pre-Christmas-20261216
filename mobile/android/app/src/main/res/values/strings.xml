@@ -1,0 +1,9 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Wink Wink, Nudge Nudge</string>
+    <string name="title_activity_main">Wink Wink, Nudge Nudge</string>
+    <string name="package_name">org.eyenav.mobile</string>
+    <string name="custom_url_scheme">org.eyenav.mobile</string>
+    <string name="eyenav_accessibility_service_title">Wink Wink, Nudge Nudge app detection and gestures</string>
+    <string name="eyenav_accessibility_service_description">Wink Wink, Nudge Nudge uses window event package names to detect app changes and sends user-confirmed Back, scroll or tap actions. While you have approved a supported app in an active Wink Wink, Nudge Nudge overlay session, it can read that app\'s visible on-screen labels so Wink Wink, Nudge Nudge can offer choices. It never reads password fields or what you type, and it does not capture screenshots. Events can be delayed or missed.</string>
+</resources>

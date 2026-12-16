@@ -1,0 +1,12 @@
+{
+  "name": "gaze-overlay",
+  "private": true,
+  "type": "module",
+  "scripts": { "dev": "vite", "build": "vite build", "preview": "vite preview", "test": "node --test tests/doubleBlink.test.mjs" },
+  "dependencies": {
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "react-gaze-tracker": "file:../../packages/react-gaze"
+  },
+  "devDependencies": { "@vitejs/plugin-react": "^5.0.0", "vite": "^7.0.0" }
+}

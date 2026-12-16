@@ -1,0 +1,7 @@
+{
+  "appId": "org.eyenav.mobile",
+  "appName": "Wink Wink, Nudge Nudge",
+  "webDir": "dist",
+  "ios": { "contentInset": "always" },
+  "server": { "hostname": "localhost" }
+}

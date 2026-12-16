@@ -1,0 +1,188 @@
+/* The app's page overlay. Values come from tokens.css. One section per component. */
+:host { all: initial; }
+* { box-sizing: border-box; margin: 0; font-family: var(--font-sans); font-variant-numeric: tabular-nums; -webkit-font-smoothing: antialiased; }
+.layer { position: fixed; inset: 0; pointer-events: none; }
+.surface { background: var(--surface); color: var(--text); box-shadow: var(--shadow-surface); }
+
+/* ── Veil: the page behind the grid, blurred and washed out ───────────────────────────── */
+.veil { opacity: 0; background: rgba(248, 248, 248, .6); -webkit-backdrop-filter: blur(16px) saturate(.9); backdrop-filter: blur(16px) saturate(.9); transition: opacity .25s var(--ease); }
+.veil[data-on] { opacity: 1; }
+@media (prefers-reduced-transparency: reduce) { .veil { background: rgba(250, 250, 250, .94); -webkit-backdrop-filter: none; backdrop-filter: none; } }
+
+/* ── Gaze grid ────────────────────────────────────────────────────────────────────────── */
+/* Density is the larger of cols and rows. Fewer, bigger tiles get more padding. */
+.gaze-grid { position: fixed; inset: var(--grid-inset); display: grid; gap: var(--grid-gap); pointer-events: none;
+  --pad-y: 30px; --pad-x: 34px; --tag-size: 15px; --tag-pad: 8px 12px; }
+.gaze-grid[data-density="2"] { --pad-y: 44px; --pad-x: 48px; --tag-size: 18px; --tag-pad: 10px 14px; }
+.gaze-grid[data-density="1"] { --pad-y: 64px; --pad-x: 72px; --tag-size: 20px; --tag-pad: 12px 16px; }
+
+/* ── Tile ── a floating white card with a hairline edge. Type scales with the tile (container units). */
+.tile { position: relative; container-type: size; overflow: hidden;
+  display: flex; flex-direction: column; gap: 10px;
+  padding: var(--pad-y) var(--pad-x); border-radius: var(--tile-radius);
+  background: var(--surface); box-shadow: var(--shadow-tile); color: var(--text);
+  opacity: 0; transition: opacity .22s var(--ease), background .12s, box-shadow .12s; }
+.gaze-grid[data-visible] .tile { opacity: 1; }
+.tile[data-variant="blank"] { background: var(--surface-2); }
+.tile[data-state="looking"], .tile[data-state="filling"] { background: var(--look); box-shadow: var(--shadow-tile-on); color: var(--ink); }
+.tile[data-state="armed"], .tile[data-state="picked"] { background: var(--armed); box-shadow: var(--shadow-tile-on); color: var(--ink); }
+
+/* Where the words sit follows the tile's place in the grid (data-h across, data-v down),
+   so titles sit at the outer edges of the screen, far apart from each other. */
+.tile[data-v="start"] { justify-content: flex-start; }
+.tile[data-v="center"] { justify-content: center; }
+.tile[data-v="end"] { justify-content: flex-end; }
+.tile[data-h="start"] { align-items: flex-start; text-align: left; }
+.tile[data-h="center"] { align-items: center; text-align: center; }
+.tile[data-h="end"] { align-items: flex-end; text-align: right; }
+
+/* Swiss poster type: a small caption just above a very large title. */
+.tile-detail { max-width: 32ch; font-size: clamp(13px, min(5.2cqh, 3cqw), 24px); font-weight: 400; line-height: 1.3; color: var(--text-2); }
+.tile-title { font-size: clamp(26px, min(22cqh, 12cqw), 190px); font-weight: 700; line-height: .92; letter-spacing: -.045em; text-wrap: balance; max-width: 100%; color: inherit; }
+.tile:not([data-state="idle"]) .tile-detail { color: var(--ink); }
+
+/* The tag that takes the caption's place after a full blink. */
+.tile-tag { padding: var(--tag-pad); border-radius: var(--radius-sm);
+  background: var(--text); color: #fff; font-size: var(--tag-size); font-weight: 500; line-height: 1.2; }
+
+/* ── Blink fill ── rises from the bottom while --p (0 to 1) runs. Three blobs, so the edge moves like liquid.
+   The gradient is taller than the tile and slides up, so the colour shifts from lime to pink as it rises. */
+.blink-fill { position: absolute; inset: 0; z-index: 1;
+  display: flex; flex-direction: column; align-items: inherit; justify-content: inherit; text-align: inherit; gap: 8px;
+  padding: inherit; border-radius: inherit; color: var(--ink);
+  background:
+    radial-gradient(110% 85% at 100% 0%, var(--fill-6) 0%, transparent 62%),
+    linear-gradient(to top, var(--fill-1) 0%, var(--fill-2) 22%, var(--fill-3) 42%, var(--fill-4) 62%, var(--fill-5) 82%, var(--fill-6) 100%);
+  background-size: 100% 100%, 100% 175%;
+  background-position: 0 0, 0 calc(100% - var(--p, 0) * 100%);
+  --r: calc(pow(var(--p, 0), 1.35) * 150cqmax);
+  --blobs:
+    radial-gradient(circle at 8% 112%, #000 calc(var(--r) * .78), transparent calc(var(--r) * .78 + 1.5px)),
+    radial-gradient(circle at 58% 128%, #000 calc(var(--r) * .66), transparent calc(var(--r) * .66 + 1.5px)),
+    radial-gradient(circle at 104% 96%, #000 calc(var(--r) * .5), transparent calc(var(--r) * .5 + 1.5px));
+  -webkit-mask-image: var(--blobs); mask-image: var(--blobs); }
+.blink-fill .tile-detail, .blink-fill .tile-title { color: var(--ink); }
+.tile[data-state="armed"] .blink-fill, .tile[data-state="picked"] .blink-fill { -webkit-mask-image: none; mask-image: none; background-position: 0 0, 0 0; }
+@media (prefers-reduced-motion: reduce) {
+  .blink-fill { --blobs: linear-gradient(to top, #000 calc(var(--p, 0) * 100%), transparent 0); }
+}
+
+/* High contrast mode: system colours, a visible edge on every tile. */
+@media (forced-colors: active) {
+  .tile { border: 1px solid CanvasText; }
+  .tile[data-state="looking"], .tile[data-state="filling"] { background: Highlight; color: HighlightText; forced-color-adjust: none; }
+  .tile[data-state="looking"] .tile-detail, .tile[data-state="filling"] .tile-detail { color: HighlightText; }
+}
+
+/* ── Skin: glass ── the liquid-glass cards from the shipped design (repo screenshot), with the new
+   type, colours and fill. Same 22px corners, 10px gaps, 30px padding, see-through blurred fill and
+   bright top rim. The corner marks and progress ring are gone: the colour and the fill now do that job. */
+.gaze-grid[data-skin="glass"] { inset: 0; padding: 12px; gap: 10px; --tile-radius: 22px; --pad-y: 30px; --pad-x: 30px; --tag-size: 15px; --tag-pad: 8px 12px; }
+.gaze-grid[data-skin="glass"] .tile {
+  background: linear-gradient(155deg, rgba(255, 255, 255, .74), rgba(244, 242, 237, .60) 60%, rgba(238, 235, 228, .66));
+  -webkit-backdrop-filter: blur(16px) saturate(1.5); backdrop-filter: blur(16px) saturate(1.5);
+  box-shadow: 0 0 0 1px rgba(20, 20, 20, .07), inset 0 1.5px 0 rgba(255, 255, 255, .85), inset 0 -12px 24px -16px rgba(255, 255, 255, .6), 0 10px 26px -16px rgba(20, 20, 20, .3);
+  transform: scale(.98); transition: opacity .22s var(--ease), transform .25s var(--ease), background .12s, box-shadow .22s; }
+.gaze-grid[data-skin="glass"][data-visible] .tile { transform: none; }
+.gaze-grid[data-skin="glass"] .tile[data-variant="blank"] { background: rgba(244, 242, 237, .45); }
+/* Looking: the card fills with the accent and lifts, like the white lift in the old design. The rim stays. */
+.gaze-grid[data-skin="glass"] .tile[data-state="looking"], .gaze-grid[data-skin="glass"] .tile[data-state="filling"] {
+  background: var(--look); transform: translateY(-2px);
+  box-shadow: 0 0 0 1px rgba(20, 20, 20, .1), inset 0 1.5px 0 rgba(255, 255, 255, .45), 0 18px 40px -16px rgba(20, 20, 20, .35), 0 2px 6px rgba(20, 20, 20, .06); }
+.gaze-grid[data-skin="glass"] .tile[data-state="armed"], .gaze-grid[data-skin="glass"] .tile[data-state="picked"] {
+  background: var(--armed); transform: translateY(-2px);
+  box-shadow: 0 0 0 1px rgba(20, 20, 20, .1), inset 0 1.5px 0 #fff, 0 18px 40px -16px rgba(20, 20, 20, .35); }
+.gaze-grid[data-skin="glass"] .blink-fill { box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, .7); }
+
+/* ── Eyes-closed light ── much darker while the eyes are shut, brightening only part way with the timer,
+   then the brightest thing a screen can do: a full white flash. Dark to full white is the biggest change
+   in light there is, so it comes through closed eyelids. One flash per selection, never repeated. */
+.eyes-dim { background: #000; opacity: 0; transition: opacity .12s var(--ease); }
+.eyes-dim[data-on] { opacity: calc(.95 - var(--p, 0) * .23); transition: opacity .12s linear; }
+/* Straight to full white, held for a quarter of a second, then a softer fade: 0.7 s in all. */
+.eyes-flash { background: #FFFFFF; opacity: 0; animation: eyes-flash .7s linear both; }
+@keyframes eyes-flash { 0% { opacity: 0; } 3% { opacity: 1; } 36% { opacity: 1; animation-timing-function: cubic-bezier(.5, 1, .89, 1); } 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  /* Softer for anyone who asks for less motion: a gentle glow, no sharp step. Overrides the global 1ms rule below. */
+  .eyes-flash { animation: eyes-glow .45s ease-out both !important; }
+  @keyframes eyes-glow { 0% { opacity: 0; } 30% { opacity: .55; } 100% { opacity: 0; } }
+}
+
+/* ── Commit ── the moment a choice is made, borrowed from how menus confirm a pick:
+   1. the chosen tile gives a small press and springs back, soft enough to be felt more than seen;
+   2. with the eyes open, it blinks once, like a macOS menu item before the menu closes;
+   3. every other tile steps back, so the choice is the only thing left on screen.
+   Picked with the eyes shut (data-flashed), the white flash comes first: the settle waits until it lifts,
+   or it would play unseen under the white. */
+.gaze-grid[data-committed] .tile[data-state="armed"], .gaze-grid[data-committed] .tile[data-state="picked"] { animation: commit-press .42s linear both; }
+.gaze-grid[data-committed][data-flashed] .tile[data-state="armed"], .gaze-grid[data-committed][data-flashed] .tile[data-state="picked"] { animation-delay: .33s; }
+@keyframes commit-press {
+  0% { scale: 1; animation-timing-function: cubic-bezier(.37, 0, .63, 1); }
+  32% { scale: .972; animation-timing-function: cubic-bezier(.37, 0, .63, 1); }
+  72% { scale: 1.006; animation-timing-function: cubic-bezier(.37, 0, .63, 1); }
+  100% { scale: 1; }
+}
+.tile::after { content: ""; position: absolute; inset: 0; z-index: 3; border-radius: inherit; background: #fff; opacity: 0; pointer-events: none; }
+.gaze-grid[data-committed] .tile[data-state="armed"]::after, .gaze-grid[data-committed] .tile[data-state="picked"]::after { animation: commit-blink .18s linear both; }
+@keyframes commit-blink { 0% { opacity: 0; } 10% { opacity: .92; } 35% { opacity: .92; } 100% { opacity: 0; } }
+.gaze-grid[data-committed][data-flashed] .tile::after { animation: none; }
+.gaze-grid[data-committed] .tile:not([data-state="armed"]):not([data-state="picked"]) { opacity: .28; scale: .985; transition: opacity .14s var(--ease), scale .14s var(--ease); }
+.gaze-grid[data-committed][data-flashed] .tile:not([data-state="armed"]):not([data-state="picked"]) { transition: opacity .33s cubic-bezier(.33, 1, .68, 1) .27s, scale .33s cubic-bezier(.33, 1, .68, 1) .27s; }
+@media (prefers-reduced-motion: reduce) {
+  .gaze-grid[data-committed] .tile { animation: none !important; scale: 1 !important; }
+  .gaze-grid[data-committed] .tile::after { animation: none !important; }
+}
+
+/* ── Gaze point (Test mode only) ──────────────────────────────────────────────────────── */
+.gaze-point { position: fixed; width: 10px; height: 10px; margin: -5px; border-radius: 50%; background: #141414; box-shadow: 0 0 0 4px rgba(255, 255, 255, .8); opacity: .35; transition: left .08s linear, top .08s linear; }
+
+/* ── Calibration ──────────────────────────────────────────────────────────────────────── */
+.dim { background: rgba(250, 250, 250, .94); }
+.route { position: fixed; inset: 0; width: 100%; height: 100%; }
+.route line { stroke: rgba(20, 20, 20, .18); stroke-width: 1.5; stroke-linecap: round; stroke-dasharray: 2 8; }
+.cal-dot { position: fixed; left: 50%; top: 50%; width: 22px; height: 22px; margin: -11px 0 0 -11px; border-radius: 50%; background: #000; }
+.caption { position: fixed; left: 50%; bottom: 7vh; transform: translateX(-50%); padding: 12px 20px; border-radius: var(--radius-md); font-size: 17px; max-width: 70vw; text-align: center; animation: rise .3s var(--ease); }
+@keyframes rise { from { opacity: 0; transform: translate(-50%, 6px); } }
+
+/* ── Agent ────────────────────────────────────────────────────────────────────────────── */
+.agent-cursor { position: fixed; width: 26px; height: 26px; transition: left .45s var(--ease), top .45s var(--ease); filter: drop-shadow(0 3px 8px rgba(20, 20, 20, .3)); }
+.ripple { position: fixed; width: 48px; height: 48px; margin: -24px; border-radius: 50%; border: 1.5px solid #141414; opacity: 0; }
+.ripple.go { animation: ripple .55s var(--ease); }
+@keyframes ripple { from { transform: scale(.3); opacity: .9; } to { transform: scale(1.3); opacity: 0; } }
+.cursor-label { position: fixed; padding: 6px 10px; border-radius: var(--radius-sm); font-size: 12px; white-space: nowrap; max-width: 320px; overflow: hidden; text-overflow: ellipsis; background: #000; color: #fff; box-shadow: 0 6px 16px -6px rgba(20, 20, 20, .4); transition: left .45s var(--ease), top .45s var(--ease); }
+.agent-status { position: fixed; top: 14px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 10px; padding: 10px 16px 10px 12px; border-radius: var(--radius-md); font-size: 14px; max-width: 70vw; }
+.agent-status .spin { width: 14px; height: 14px; border-radius: 50%; border: 1.5px solid rgba(20, 20, 20, .15); border-top-color: #141414; animation: spin .8s linear infinite; flex: none; }
+.agent-status[data-state="done"] .spin { animation: none; border: 0; background: var(--ok); }
+.agent-status[data-state="error"] .spin { animation: none; border: 0; background: var(--danger); }
+.agent-status span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.agent-edge { position: fixed; inset: 0; box-shadow: inset 0 0 0 2px rgba(20, 20, 20, .5); }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* ── Distance tuner ───────────────────────────────────────────────────────────────────── */
+.tuner { position: fixed; left: 50%; top: 14px; translate: -50% 0; width: 240px; padding: 12px 14px; border-radius: var(--radius-md); }
+.tuner .top { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.tuner .lbl { font-size: 14px; font-weight: 500; color: var(--text); }
+.tuner[data-ok] .lbl { color: var(--ok); }
+.tuner .hint { font-size: 11px; color: var(--text-3); white-space: nowrap; }
+.tuner .bar { position: relative; height: 6px; margin: 12px 0 8px; border-radius: 2px; background: linear-gradient(90deg, #F2F2F2 0 38%, #D4F0DC 38% 62%, #F2F2F2 62%); }
+.tuner .mid { position: absolute; left: 50%; top: -3px; bottom: -3px; width: 1px; margin-left: -.5px; background: rgba(20, 20, 20, .25); }
+.tuner .needle { position: absolute; top: -6px; bottom: -6px; width: 4px; margin-left: -2px; border-radius: 1px; background: #000; box-shadow: 0 0 0 2px #fff; transition: left .18s var(--ease); }
+.tuner[data-none] .needle { opacity: .25; }
+.tuner .ends { display: flex; justify-content: space-between; font-size: 11px; color: var(--text-3); }
+
+/* ── Voice prompt and triple-blink counter ────────────────────────────────────────────── */
+.voice { position: fixed; left: 50%; bottom: calc(7vh + 64px); transform: translateX(-50%); display: flex; align-items: center; gap: 12px; padding: 11px 18px 11px 14px; border-radius: var(--radius-md); font-size: 16px; max-width: 70vw; }
+.voice .bars { display: flex; align-items: center; gap: 2.5px; height: 20px; }
+.voice .bars i { width: 3px; border-radius: 2px; background: #141414; height: 4px; transition: height .08s linear; }
+.voice span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.voice[data-state="think"] .bars i { animation: pulse 1s infinite; }
+.voice[data-state="think"] .bars i:nth-child(2) { animation-delay: .15s; }
+.voice[data-state="think"] .bars i:nth-child(3) { animation-delay: .3s; }
+.voice[data-state="think"] .bars i:nth-child(4) { animation-delay: .45s; }
+.voice[data-state="think"] .bars i:nth-child(5) { animation-delay: .6s; }
+@keyframes pulse { 50% { opacity: .3; } }
+.blink-counter { position: fixed; left: 50%; bottom: calc(7vh + 16px); transform: translateX(-50%); display: flex; gap: 8px; padding: 9px 12px; border-radius: var(--radius-md); }
+.blink-counter i { width: 10px; height: 10px; border-radius: 50%; background: #E8E8E8; transition: background .15s, transform .15s; }
+.blink-counter i[data-on] { background: #141414; transform: scale(1.15); }
+
+@media (prefers-reduced-motion: reduce) { * { animation-duration: 1ms !important; transition-duration: 1ms !important; } }

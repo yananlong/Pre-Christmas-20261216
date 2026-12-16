@@ -1,0 +1,43 @@
+/* The app's design tokens. Change the look here; the components only use these names. */
+:host {
+  /* Type. Hyperlegible Sans: Inter with Atkinson-style letter shapes, so I and l never look alike.
+     Figures are tabular (overlay.css), which draws a plain 0: the slashed one flickered like a glitch in motion. */
+  --font-sans: "Hyperlegible Sans", system-ui, -apple-system, sans-serif;
+
+  /* Neutrals */
+  --ink: #000000;
+  --text: #171717;
+  --text-2: #646464;
+  --text-3: #9B9B9B;
+  --surface: #FFFFFF;
+  --surface-2: #FAFAFA;
+  --line: rgba(0, 0, 0, .08);
+  --line-strong: rgba(0, 0, 0, .12);
+
+  /* State colours, from Radix Colors v3.
+     --look fills the tile you are looking at. Jade 9 is 3.2:1 against the white tiles (WCAG 1.4.11 needs 3:1)
+     and 6.7:1 with black text (1.4.3 needs 4.5:1). Teal 9, grass 9, blue 9, pink 9 and tomato 9 also pass both. */
+  --look: #29A383;      /* jade 9 */
+  --armed: #FBDCEF;     /* pink 4: the tile after a full blink */
+  --fill-1: #E2F0BD;    /* lime 4: the fill rises from here… */
+  --fill-2: #EEF6D6;    /* lime 3 */
+  --fill-3: #FFF7C2;    /* amber 3 */
+  --fill-4: #FFDFB5;    /* orange 4 */
+  --fill-5: #FBDCEF;    /* pink 4 */
+  --fill-6: #F6CEE7;    /* pink 5: …to here */
+  --ok: #1F9D55;
+  --danger: #DA2F35;
+
+  /* Shape */
+  --grid-inset: 20px;
+  --grid-gap: 8px;
+  --tile-radius: 10px;
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --shadow-tile: 0 0 0 1px var(--line), 0 1px 2px rgba(0, 0, 0, .04), 0 12px 32px -16px rgba(0, 0, 0, .18);
+  --shadow-tile-on: 0 0 0 1px var(--line-strong), 0 1px 2px rgba(0, 0, 0, .04), 0 16px 36px -16px rgba(0, 0, 0, .25);
+  --shadow-surface: 0 0 0 1px #EBEBEB, 0 2px 2px rgba(0, 0, 0, .04), 0 8px 16px -4px rgba(0, 0, 0, .08);
+
+  /* Motion */
+  --ease: cubic-bezier(.2, .8, .2, 1);
+}

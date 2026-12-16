@@ -1,0 +1,59 @@
+name: Android debug APK
+
+on:
+  pull_request:
+    paths:
+      - 'mobile/**'
+      - 'packages/react-gaze/**'
+      - 'extension/public/web/**'
+      - '.github/workflows/android-debug.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-debug-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      - uses: android-actions/setup-android@v3
+      - name: Install Android SDK
+        run: sdkmanager 'platforms;android-36' 'build-tools;36.0.0'
+      - name: Install, test and build the app shell
+        working-directory: mobile
+        run: |
+          npm ci
+          npm test
+          npm run build
+          npx cap sync android
+      - name: Test and assemble debug APK
+        working-directory: mobile/android
+        run: ./gradlew :app:testDebugUnitTest assembleDebug
+      - name: Write APK checksum
+        working-directory: mobile/android/app/build/outputs/apk/debug
+        run: sha256sum app-debug.apk > SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: eyenav-android-debug-apk
+          path: |
+            mobile/android/app/build/outputs/apk/debug/app-debug.apk
+            mobile/android/app/build/outputs/apk/debug/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 14
